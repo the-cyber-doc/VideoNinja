@@ -288,6 +288,53 @@ test('annotate a published video: its segments loaded, Proceed saves them, nothi
 	expect(sent.filter((s) => s.path.startsWith('/files') || s.path.includes('/submit'))).toEqual([]); // no upload
 });
 
+test('a video without segments, annotated the first time: "all segments done" can be checked', async ({ page }) => {
+	const sent = await setup(page);
+	await page.route('/api/videos/2/annotations', (r) => {
+		if (r.request().method() === 'PUT') return r.fulfill({ json: r.request().postDataJSON() });
+		return r.fulfill({
+			json: { all_segments_done: false, original_filename: 'kata-2.mp4', uploaded_by: 'Hana', tags: [], segments: [] }
+		});
+	});
+	await page.route('/media/video/2', fulfillClip);
+	await page.goto('/videos/2');
+	const allDone = page.getByRole('checkbox', { name: /All the segments have been created/ });
+	// Saved without segments nor "done": opened as "define later".
+	await expect(page.getByLabel('Define segments later')).toBeChecked();
+	await expect(allDone).toBeDisabled();
+
+	// A segment drawn on the timeline: no longer "later", the checkbox is the user's.
+	const slider = page.getByRole('slider', { name: 'Timeline' });
+	await slider.scrollIntoViewIfNeeded();
+	const box = (await slider.boundingBox())!;
+	const y = box.y + box.height / 2;
+	await page.mouse.move(box.x + box.width * 0.1, y);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width * 0.3, y, { steps: 3 });
+	await page.mouse.move(box.x + box.width * 0.5, y, { steps: 3 });
+	await page.mouse.up();
+	const segment = page.getByRole('article', { name: 'Segment 1' });
+	await expect(segment).toBeVisible();
+	await expect(page.getByLabel('Define segments later')).not.toBeChecked();
+	await expect(allDone).toBeEnabled();
+
+	await segment.getByLabel('School').selectOption('gyokko');
+	await segment.getByLabel('Category').selectOption('taijutsu');
+	await segment.getByLabel('Scroll or form').selectOption('gyokko.taijutsu.jo_ryaku');
+	await segment.getByLabel('Technique').selectOption(KOKU);
+	await segment.getByLabel('Performer').selectOption('hatsumi');
+	await allDone.check();
+	await page.getByRole('button', { name: 'Proceed' }).click();
+
+	await expect(page).toHaveURL('/videos?saved');
+	const put = sent.find((s) => s.method === 'PUT')!;
+	expect(put.path).toBe('/api/videos/2/annotations');
+	expect(put.body).toMatchObject({
+		all_segments_done: true,
+		segments: [{ technique: KOKU, performer: 'hatsumi', tags: [] }]
+	});
+});
+
 test('tags of the video and of a segment: picked from drop-downs, saved by ID', async ({ page }) => {
 	const sent = await setup(page);
 	// Registered last: it wins over setup's empty list. As the server sends them: sorted by name.

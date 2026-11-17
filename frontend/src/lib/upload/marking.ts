@@ -5,6 +5,8 @@
 // A new segment starts with the previous one's place in the catalogue (all but the
 // technique) and performer: a series of techniques of one school is quick to annotate.
 // It also starts with the video's tags (copies: edited on the segment alone).
+// A segment made ends "define later" / "no technique segment" (a video opened with no
+// segment starts in "define later"): the "all segments done" checkbox is the user's again.
 import type { Annotation } from './draft.svelte';
 
 /** Where the marking is: the selected segment (its key) and a begin marker (seconds). */
@@ -19,6 +21,7 @@ export const nextKey = (annotation: Annotation) => Math.max(0, ...annotation.seg
 export function addSegment(annotation: Annotation, begin: number, end: number): number {
 	const last = annotation.segments.at(-1);
 	const key = nextKey(annotation);
+	annotation.mode = null;
 	annotation.segments.push({
 		key,
 		begin,

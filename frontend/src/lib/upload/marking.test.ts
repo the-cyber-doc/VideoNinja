@@ -43,6 +43,14 @@ describe('marking segments', () => {
 		expect(a.segments[0].tags).toEqual([]); // the ones made before: unchanged
 	});
 
+	it('a new segment ends "define later" and "no technique segment": the checkbox is free again', () => {
+		for (const mode of ['later', 'none'] as const) {
+			const a = { ...annotation(), mode };
+			addSegment(a, 0, 1);
+			expect([a.mode, a.allSegmentsDone]).toEqual([null, false]);
+		}
+	});
+
 	it('keys are never reused, even after a deletion', () => {
 		const a = annotation();
 		addSegment(a, 0, 1);

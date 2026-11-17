@@ -232,6 +232,20 @@ test('modes and the "all segments done" checkbox', async ({ page }) => {
 	await expect(proceed(page)).toBeDisabled();
 });
 
+test('a segment made after "Define segments later": that mode ends, the checkbox is free again', async ({ page }) => {
+	await setup(page);
+	await openClip(page);
+	await page.getByLabel('Define segments later').check();
+	await expect(allDone(page)).toBeDisabled();
+
+	await drag(page, 0.1, 0.4);
+	await expect(page.getByRole('article', { name: 'Segment 1' })).toBeVisible();
+	await expect(page.getByLabel('Define segments later')).not.toBeChecked();
+	await expect(allDone(page)).toBeEnabled();
+	await allDone(page).check();
+	await expect(allDone(page)).toBeChecked();
+});
+
 test('the file name above the video, me as uploader and as the author of my segments', async ({ page }) => {
 	await setup(page);
 	await openClip(page);
