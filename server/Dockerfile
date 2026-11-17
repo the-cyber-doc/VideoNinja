@@ -31,7 +31,7 @@ ARG TUSD_VERSION=2.10.1
 ARG TUSD_COMMIT=388a27cb81c33b2349e0308b5e97e23797e86fd9
 ARG TUSD_SHA256=ab47dd763c7d5269b13738cc731ea85b0670b62f49bccf046587b2588e71bd95
 # Raised above tusd's own go.mod: its release still has the vulnerable ones.
-ARG TUSD_MODULES="golang.org/x/net@v0.62.0 golang.org/x/crypto@v0.58.0 google.golang.org/grpc@v1.83.2 go.opentelemetry.io/otel/sdk@v1.45.0 github.com/go-jose/go-jose/v4@v4.1.6"
+ARG TUSD_MODULES="golang.org/x/net@v0.62.0 golang.org/x/crypto@v0.59.0 google.golang.org/grpc@v1.83.2 go.opentelemetry.io/otel/sdk@v1.47.0 github.com/go-jose/go-jose/v4@v4.1.6"
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath GOTOOLCHAIN=local
 WORKDIR /tmp/build
 RUN wget -q -O tusd.tar.gz "https://github.com/tus/tusd/archive/refs/tags/v${TUSD_VERSION}.tar.gz" \
@@ -144,8 +144,10 @@ COPY --from=brotli-module /out/ngx_http_brotli_static_module.so /usr/lib/nginx/m
 # Python for the API and the encoder. tini: PID 1, reaps what is re-parented to
 # it and passes SIGTERM on. setpriv: child processes die with the app
 # (app/procs.py). The base image's pip goes too: nothing is installed at run time.
+# zlib upgraded: the base image can lag behind Alpine's security fixes (the weekly scan).
 FROM python:3.15.2-alpine3.24 AS runtime-python
-RUN apk add --no-cache tini setpriv \
+RUN apk upgrade --no-cache zlib \
+    && apk add --no-cache tini setpriv \
     && python -m pip uninstall --yes pip \
     && addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app \
     && mkdir -p /data /srv/catalog /srv/uploads /srv/media \

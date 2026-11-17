@@ -1,6 +1,6 @@
 // The shared components are used: errors shown through ErrorMessage (announced, with
 // the request ID of a server failure), icon-only buttons through IconButton (one label
-// for both the tooltip and the accessible name).
+// for both the tooltip and the accessible name). Username fields: typed as is.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -37,5 +37,26 @@ describe('shared components', () => {
 					.map(([title]) => `${path}: ${title}`)
 			);
 		expect(offenders).toEqual([]);
+	});
+
+	it('a username field is typed as is: no capital, correction or spelling check', () => {
+		// The input right after the label's "Username" text (hidden read-only copies for
+		// password managers have no label and nothing to type).
+		const fields = files.flatMap((path) =>
+			[...markup(path).matchAll(/\{t\('common\.username'\)\}\s*<input\b([^>]*?)\/>/gs)].map(([, attrs]) => ({
+				path,
+				attrs
+			}))
+		);
+		expect(fields.map((f) => f.path).sort()).toEqual([
+			'lib/AccountWizard.svelte',
+			'routes/(app)/admin/users/+page.svelte',
+			'routes/login/+page.svelte'
+		]);
+		for (const { path, attrs } of fields) {
+			for (const attribute of ['autocapitalize="none"', 'autocorrect="off"', 'spellcheck="false"']) {
+				expect(attrs, `${path}: ${attribute}`).toContain(attribute);
+			}
+		}
 	});
 });

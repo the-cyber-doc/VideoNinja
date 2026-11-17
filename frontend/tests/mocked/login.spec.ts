@@ -22,6 +22,15 @@ test('fields follow the shared length rules', async ({ page }) => {
 	await expect(page.getByLabel('Password')).toHaveAttribute('maxlength', String(rules.password.max_length));
 });
 
+test('the username is typed as is: no capital, correction or spelling check', async ({ page }) => {
+	const username = page.getByLabel('Username');
+	await expect(username).toHaveAttribute('autocapitalize', 'none');
+	await expect(username).toHaveAttribute('autocorrect', 'off');
+	await expect(username).toHaveAttribute('spellcheck', 'false');
+	await username.fill('admin kenji');
+	await expect(username).toHaveValue('admin kenji'); // nothing changed
+});
+
 test("a refused login says why, in the user's language, and clears the code", async ({ page }) => {
 	await page.route('/api/auth/login', (r) =>
 		r.fulfill({

@@ -58,6 +58,8 @@
 					bind:value={username}
 					autocomplete="off"
 					autocapitalize="none"
+					autocorrect="off"
+					spellcheck="false"
 					minlength={rules.username.min_length}
 					maxlength={rules.username.max_length}
 					pattern={rules.username.pattern}

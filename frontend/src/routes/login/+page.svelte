@@ -46,6 +46,8 @@
 				bind:value={username}
 				autocomplete="username"
 				autocapitalize="none"
+				autocorrect="off"
+				spellcheck="false"
 				maxlength={rules.username.max_length}
 				required
 			/>
