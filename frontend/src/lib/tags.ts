@@ -3,6 +3,7 @@
 // checks again: server/app/domain/tags.py). Data only: no code knows a particular tag.
 import type { MessageKey } from './i18n.svelte';
 import type { Tag } from './api/types';
+import type { CatalogTag, Segment } from './catalog.svelte';
 
 /** The rule part of a tag (an Options page draft has it too, before it is saved). */
 export type TagRule = Pick<Tag, 'format' | 'values' | 'regexp' | 'min' | 'max'>;
@@ -51,3 +52,25 @@ export function valueProblem(rule: TagRule, value: string): Problem | null {
 export const nameId = (tag: string) => `tag.${tag}.name`;
 export const hintId = (tag: string) => `tag.${tag}.hint`;
 export const valueNameId = (tag: string, value: string) => `tag_value.${tag}.${value}.name`;
+
+/** A tag as shown on a segment: its name and, if it has one, its value's (a list value's name, else the text). */
+export interface TagLabel {
+	name: string;
+	value?: string;
+}
+
+/**
+ * A segment's tags named from the catalogue's definitions (its language), sorted by name. An unknown
+ * tag or list value (a catalogue cached before it existed) shows its ID.
+ */
+export function segmentTagLabels(tags: Segment['tags'], defs: CatalogTag[] = [], lang?: string): TagLabel[] {
+	const collator = new Intl.Collator(lang);
+	return (tags ?? [])
+		.map(({ id, value }) => {
+			const def = defs.find((d) => d.id === id);
+			const name = def?.name ?? id;
+			if (!value) return { name };
+			return { name, value: def?.values?.find((v) => v.id === value)?.name ?? value };
+		})
+		.sort((a, b) => collator.compare(a.name, b.name));
+}

@@ -46,6 +46,25 @@ async function loggedIn(page: Page, access = ['segment']) {
 	);
 }
 
+// Koku's first segment tagged: a list value, a year, a valueless tag (and one the catalogue does not know).
+const TAGGED = {
+	...CATALOG,
+	segments: CATALOG.segments.map((s) =>
+		s.id === 7
+			? {
+					...s,
+					tags: [{ id: 'year', value: '2024' }, { id: 'location', value: 'honbu' }, { id: 'slow' }, { id: 'gone' }]
+				}
+			: s
+	),
+	tags: [
+		{ id: 'location', name: 'Location', values: [{ id: 'honbu', name: 'Hombu Dojo' }] },
+		{ id: 'slow', name: 'Slow motion' },
+		{ id: 'year', name: 'Year' }
+	]
+};
+const tagChips = (page: Page, segment: number) => page.locator(`li[data-id="${segment}"] .tags li`);
+
 const crumbs = (page: Page, label = 'Breadcrumb') =>
 	page.getByRole('navigation', { name: label }).getByRole('listitem');
 const cards = (page: Page) => page.locator('.catalog-card');
@@ -165,6 +184,7 @@ test('technique page: segment thumbnails, then comments newest first', async ({ 
 	await expect(videos.locator('img').first()).toHaveAttribute('src', '/media/segment/7/thumbnail');
 	await expect(videos.locator('img').last()).toHaveAttribute('src', '/media/segment/8/thumbnail');
 	await expect(videos.getByRole('link', { name: 'Open in its video' })).toHaveCount(0); // not a video manager
+	await expect(videos.locator('.tags')).toHaveCount(0); // no tags, nothing under the duration
 
 	const comments = page.locator('.comment');
 	await expect(comments).toHaveCount(2);
@@ -177,6 +197,20 @@ test('technique page: segment thumbnails, then comments newest first', async ({ 
 	await expect(comments.last().locator('time')).toHaveAttribute('datetime', '2023-11-14T22:13:20.000Z');
 	// Section order: description, videos, comments.
 	await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Videos', 'Comments']);
+});
+
+test('each segment shows its tags under its duration, sorted by name', async ({ page }) => {
+	await loggedIn(page);
+	await page.route('/api/catalog', (r) => r.fulfill({ json: TAGGED })); // newest route wins
+	await page.goto(KOKU_PAGE);
+	await expect(tagChips(page, 7)).toHaveText(['gone', 'Location: Hombu Dojo', 'Slow motion', 'Year: 2024']);
+	await expect(tagChips(page, 8)).toHaveCount(0);
+	// Outside the play button: its name stays the duration.
+	await expect(page.getByRole('button', { name: 'Play the segment (0:15)' })).toHaveCount(2);
+
+	await page.evaluate(() => localStorage.setItem('lang', 'fr'));
+	await page.reload();
+	await expect(tagChips(page, 7)).toContainText(['Location : Hombu Dojo']);
 });
 
 test('without a service worker, nothing can be kept offline: no download buttons', async ({ page }) => {

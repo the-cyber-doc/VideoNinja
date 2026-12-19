@@ -24,7 +24,7 @@
 				<BookNotes technique={technique.id} />
 				<section>
 					<h2>{t('technique.videos')}</h2>
-					<SegmentThumbnails segments={segmentsOf(c, technique.id)} title={technique.romaji} />
+					<SegmentThumbnails segments={segmentsOf(c, technique.id)} tags={c.tags} title={technique.romaji} />
 				</section>
 				<section>
 					<h2>{t('technique.comments')}</h2>

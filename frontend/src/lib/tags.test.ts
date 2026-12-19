@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compilePattern, hintId, nameId, valueNameId, valueProblem } from './tags';
+import { compilePattern, hintId, nameId, segmentTagLabels, valueNameId, valueProblem } from './tags';
 
 const year = { format: 'regexp' as const, regexp: '[12][0-9]{3}' };
 
@@ -43,5 +43,43 @@ describe('tag rules', () => {
 			'tag.place.hint',
 			'tag_value.place.dojo.name'
 		]);
+	});
+});
+
+describe('segment tags shown', () => {
+	const defs = [
+		{ id: 'year', name: 'Year' },
+		{ id: 'location', name: 'Location', values: [{ id: 'paris', name: 'Paris' }] },
+		{ id: 'kata', name: 'Éventail' }
+	];
+
+	it('names each tag and value, sorted by name', () => {
+		const tags = [{ id: 'year', value: '2024' }, { id: 'location', value: 'paris' }, { id: 'kata' }];
+		expect(segmentTagLabels(tags, defs, 'fr')).toEqual([
+			{ name: 'Éventail' },
+			{ name: 'Location', value: 'Paris' },
+			{ name: 'Year', value: '2024' }
+		]);
+	});
+
+	it('an unknown tag or list value shows its ID', () => {
+		expect(
+			segmentTagLabels(
+				[
+					{ id: 'gone', value: 'x' },
+					{ id: 'location', value: 'lyon' }
+				],
+				defs
+			)
+		).toEqual([
+			{ name: 'gone', value: 'x' },
+			{ name: 'Location', value: 'lyon' }
+		]);
+		expect(segmentTagLabels([{ id: 'year' }])).toEqual([{ name: 'year' }]);
+	});
+
+	it('no tags, nothing', () => {
+		expect(segmentTagLabels(undefined, defs)).toEqual([]);
+		expect(segmentTagLabels([], defs)).toEqual([]);
 	});
 });
