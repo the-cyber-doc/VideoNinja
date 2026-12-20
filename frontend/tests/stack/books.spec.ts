@@ -24,6 +24,7 @@ interface Book {
 	id: number;
 	original_filename: string;
 	status: string;
+	copyright: string | null;
 	has_thumbnail: boolean;
 	has_text: boolean;
 }
@@ -80,12 +81,15 @@ async function upload(page: Page, file: string, form: (page: Page) => Promise<vo
 	await page.getByLabel('Choose a PDF file').setInputFiles(file);
 	await expect(page.getByRole('img', { name: 'First page of the book' })).toBeVisible({ timeout: 20_000 });
 	await form(page);
+	const book = page.getByRole('region', { name: 'Upload a book' });
+	await book.getByLabel('Copyright', { exact: true }).selectOption('kacem_zoughari');
 	await page.getByRole('button', { name: 'Upload', exact: true }).click();
 	await expect(page.getByText('Uploaded: the book is published')).toBeVisible({ timeout: 60_000 });
 	const name = file.split('/').pop();
-	const book = async () => (await books(page)).find((b) => b.original_filename === name);
-	await expect.poll(async () => (await book())?.status, { timeout: 60_000 }).toBe('published');
-	return (await book())!.id;
+	const listed = async () => (await books(page)).find((b) => b.original_filename === name);
+	await expect.poll(async () => (await listed())?.status, { timeout: 60_000 }).toBe('published');
+	expect((await listed())!.copyright).toBe('kacem_zoughari');
+	return (await listed())!.id;
 }
 
 /** A second context, logged in as `who` (its own session). */

@@ -4,7 +4,7 @@
 import { placeOf, type Catalog, type Segment } from '../catalog.svelte';
 import type { Annotations, AnnotationsOut, TagIn, VideoRow } from '../api/types';
 import type { Annotation, Mode } from '../upload/draft.svelte';
-import { allSegmentsDone, wholeSeconds } from '../upload/rules';
+import { allSegmentsDone, sentDetails, wholeSeconds } from '../upload/rules';
 
 /** The Videos page's sections, in their order: how far the annotation is. */
 export const SECTIONS = ['in_progress', 'to_annotate', 'complete', 'no_technique'] as const;
@@ -28,6 +28,8 @@ export function toAnnotation(saved: AnnotationsOut, catalog: Catalog): Annotatio
 		mode,
 		allSegmentsDone: saved.all_segments_done,
 		tags: tagValues(saved.tags),
+		copyright: saved.copyright ?? null,
+		url: saved.url ?? '',
 		segments: saved.segments.map((s, i) => {
 			const place = placeOf(catalog, s.technique);
 			return {
@@ -48,6 +50,7 @@ export function toAnnotation(saved: AnnotationsOut, catalog: Catalog): Annotatio
 /** What Proceed saves: segments keep their ID (new ones have none). */
 export function toAnnotations(annotation: Annotation): Annotations {
 	return {
+		...sentDetails(annotation),
 		all_segments_done: allSegmentsDone(annotation.mode, annotation.allSegmentsDone),
 		tags: annotation.tags,
 		segments: annotation.segments.map((s) => ({

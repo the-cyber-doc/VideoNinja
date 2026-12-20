@@ -123,8 +123,8 @@ RUN chmod -R u=rwX,go=rX /out && chmod 755 /out/encode/encode-videos.sh
 # version.
 FROM dhi.io/nginx:1.31.11-alpine3.24-dev AS brotli-module
 USER root
-ARG NGINX_SOURCE=1.31.8
-ARG NGINX_SHA256=0652b760b3b772d2ec17b47c2fc15d9a95e6fe35cd5b877eadc1a62d9bc75af1
+ARG NGINX_SOURCE=1.31.11
+ARG NGINX_SHA256=70a9423c0adb82c6092ce2aed7b724c0fb5a50ca15749b1be36f5d76eb19915e
 ARG NGX_BROTLI_COMMIT=a71f9312c2deb28875acc7bacfdd5695a111aa53
 ARG NGX_BROTLI_SHA256=1d21be34f3b7b6d05a8142945e59b3a47665edcdfe0f3ee3d3dbef121f90c08c
 WORKDIR /tmp/build

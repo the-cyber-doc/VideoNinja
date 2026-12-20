@@ -1,10 +1,11 @@
 <script lang="ts">
 	// Mass import, on the upload page: video files added in as many picks as wanted, the
-	// tags of every video, then Process: each one hashed, uploaded and queued (no segments:
+	// copyright and tags of every video, then Process: each one hashed, uploaded and queued (no segments:
 	// added later on the Videos page). Steps and state: ./batch.svelte.ts (BatchImport).
 	import { beforeNavigate } from '$app/navigation';
 	import { untrack } from 'svelte';
-	import type { Tag, UploadLimits } from '../api/types';
+	import type { Copyright, Tag, UploadLimits } from '../api/types';
+	import CopyrightSelect from '../CopyrightSelect.svelte';
 	import ErrorMessage from '../ErrorMessage.svelte';
 	import IconButton from '../IconButton.svelte';
 	import { t } from '../i18n.svelte';
@@ -13,11 +14,14 @@
 
 	let {
 		tags,
+		copyrights,
 		limits,
 		unavailable = false,
 		onsubmitted = () => {}
 	}: {
 		tags: Tag[];
+		/** Every copyright, in order (/api/copyrights). */
+		copyrights: Copyright[];
 		limits: UploadLimits | null;
 		unavailable?: boolean;
 		/** A video was queued (each time). */
@@ -92,6 +96,7 @@
 		<p class="hint">{t('upload.batch.empty')}</p>
 	{/if}
 
+	<CopyrightSelect {copyrights} bind:value={batch.copyright} disabled={batch.running} />
 	<TagInput available={tags} bind:value={batch.tags} label={t('upload.batch.tags')} />
 
 	<ErrorMessage error={batch.error} />
@@ -103,7 +108,7 @@
 		{#if batch.running}
 			<button type="button" class="secondary" onclick={() => batch.stop()}>{t('upload.batch.stop')}</button>
 		{:else}
-			<button type="button" disabled={!batch.pending} onclick={() => batch.process()}>
+			<button type="button" disabled={!batch.pending || !batch.copyright} onclick={() => batch.process()}>
 				{t('upload.batch.process', { n: batch.pending })}
 			</button>
 		{/if}

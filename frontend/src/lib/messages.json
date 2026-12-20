@@ -155,6 +155,10 @@
 		"en": "A video being encoded or already published cannot be deleted here.",
 		"fr": "Une vidéo en cours d'encodage ou déjà publiée ne peut pas être supprimée ici."
 	},
+	"error.copyright.unknown": {
+		"en": "This copyright does not exist (any more): {copyright}.",
+		"fr": "Ce droit d’auteur n’existe pas (ou plus) : {copyright}."
+	},
 	"error.book.unknown": { "en": "This book does not exist (any more).", "fr": "Ce livre n'existe pas (ou plus)." },
 	"error.book.exists": { "en": "This book is already on the server.", "fr": "Ce livre est déjà sur le serveur." },
 	"error.book.not_deletable": {
@@ -293,6 +297,10 @@
 		"en": "A text is needed in every language.",
 		"fr": "Un texte est nécessaire dans chaque langue."
 	},
+	"error.validation.url": {
+		"en": "Not a web address: it starts with http:// or https://.",
+		"fr": "Ce n’est pas une adresse web : elle commence par http:// ou https://."
+	},
 	"error.validation.reference_name": {
 		"en": "A name is a family name (with or without a given name), or a name written as is.",
 		"fr": "Un nom est un nom de famille (avec ou sans prénom), ou un nom écrit tel quel."
@@ -363,6 +371,9 @@
 	"common.continue": { "en": "Continue", "fr": "Continuer" },
 	"common.back": { "en": "Back", "fr": "Retour" },
 	"common.create": { "en": "Create", "fr": "Créer" },
+	"copyright.label": { "en": "Copyright", "fr": "Droit d’auteur" },
+	"copyright.choose": { "en": "Choose…", "fr": "Choisir…" },
+	"tip.about": { "en": "About: {name}", "fr": "À propos : {name}" },
 	"common.cancel": { "en": "Cancel", "fr": "Annuler" },
 	"common.confirm": { "en": "Confirm", "fr": "Confirmer" },
 	"common.loading": { "en": "Loading…", "fr": "Chargement…" },
@@ -710,6 +721,7 @@
 	"videos.filter.duration": { "en": "Duration", "fr": "Durée" },
 	"videos.filter.uploaded_at": { "en": "Uploaded on", "fr": "Envoyée le" },
 	"videos.filter.uploaded_by": { "en": "Uploaded by", "fr": "Envoyée par" },
+	"filter.copyright": { "en": "Copyright", "fr": "Droit d’auteur" },
 	"filter.from": { "en": "{name}, from", "fr": "{name}, de" },
 	"filter.to": { "en": "{name}, to", "fr": "{name}, à" },
 	"filter.contains": { "en": "Contains…", "fr": "Contient…" },
@@ -1115,6 +1127,21 @@
 		"en": "All the segments have been created: this video needs no further work",
 		"fr": "Tous les segments ont été créés : cette vidéo ne nécessite pas d'autre traitement"
 	},
+	"upload.details": { "en": "Video details", "fr": "Détails de la vidéo" },
+	"upload.url": { "en": "URL", "fr": "URL" },
+	"upload.url_tip": {
+		"en": "Where the content comes from: its page on an external source, for example YouTube, Vimeo or Onmitsukage. Optional.",
+		"fr": "D’où vient le contenu : sa page sur une source externe, par exemple YouTube, Vimeo ou Onmitsukage. Facultatif."
+	},
+	"upload.url_invalid": {
+		"en": "Not a web address: it starts with http:// or https://, then the site's name.",
+		"fr": "Ce n’est pas une adresse web : elle commence par http:// ou https://, puis le nom du site."
+	},
+	"upload.reason.copyright": {
+		"en": "Choose the video's copyright.",
+		"fr": "Choisissez le droit d’auteur de la vidéo."
+	},
+	"upload.reason.url": { "en": "The URL is not a web address.", "fr": "L’URL n’est pas une adresse web." },
 	"upload.reason.no_segment": {
 		"en": "Mark at least one segment, or choose an option under “Segments of this video”.",
 		"fr": "Marquez au moins un segment, ou choisissez une option sous « Segments de cette vidéo »."

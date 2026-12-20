@@ -94,6 +94,7 @@ describe('choosing the PDF', () => {
 		read(FACTS);
 		await choosing;
 		expect(flow.busy).toBe(false);
+		flow.copyright = 'kanninkan';
 		const proceeding = flow.proceed();
 		await vi.waitFor(() => expect(flow.step).toBe('submitting'));
 		expect(flow.busy).toBe(true);
@@ -135,6 +136,7 @@ describe('uploading', () => {
 		const flow = new BookUpload(null, deps);
 		await flow.choose(PDF);
 		flow.tags = [{ id: 'note', value: 'scan' }];
+		flow.copyright = 'kanninkan';
 		await flow.proceed();
 		expect(uploads.map((u) => u.meta)).toEqual([
 			{ sha256: 'a'.repeat(64), originalFilename: 'Densho.PDF', kind: 'book' },
@@ -146,7 +148,8 @@ describe('uploading', () => {
 			original_filename: 'Densho.PDF',
 			pages: 120,
 			reference: { type: 'book', title: 'Ninjutsu', author: [{ literal: 'Masaaki Hatsumi' }] },
-			tags: [{ id: 'note', value: 'scan' }]
+			tags: [{ id: 'note', value: 'scan' }],
+			copyright: 'kanninkan'
 		});
 		expect([flow.step, flow.submittedId, flow.file]).toEqual(['done', 7, null]);
 		expect(deps.sendText).toHaveBeenCalledWith(7, ['Page one', '']); // the search's, in the background
@@ -157,6 +160,7 @@ describe('uploading', () => {
 		const { deps, uploads } = fakes({ readPdf: async () => ({ ...FACTS, thumbnail: null }) });
 		const flow = new BookUpload(null, deps);
 		await flow.choose(PDF);
+		flow.copyright = 'kanninkan';
 		await flow.proceed();
 		expect(uploads).toHaveLength(1);
 		expect(deps.submitBook).toHaveBeenCalledWith(expect.objectContaining({ thumbnail_upload: null }));
@@ -167,10 +171,15 @@ describe('uploading', () => {
 		const flow = new BookUpload(null, deps);
 		await flow.proceed(); // nothing chosen
 		await flow.choose(PDF);
+		await flow.proceed(); // no copyright chosen
+		expect([flow.step, uploads.length]).toEqual(['edit', 0]);
+		flow.copyright = 'standard';
 		flow.draft.fields.title = '';
 		expect(flow.problems).toEqual({ title: 'books.reference.title_missing' });
 		await flow.proceed();
 		expect([flow.step, uploads.length]).toEqual(['edit', 0]);
+		await flow.cancel();
+		expect(flow.copyright).toBeNull(); // forgotten with the rest
 	});
 
 	it('a failed upload or submit: the error, the form kept to try again; a retry said', async () => {
@@ -189,12 +198,14 @@ describe('uploading', () => {
 			}).deps
 		);
 		await flow.choose(PDF);
+		flow.copyright = 'kanninkan';
 		await flow.proceed();
 		expect([flow.step, flow.error, flow.retrying, flow.draft.fields.title]).toEqual(['edit', error, false, 'Ninjutsu']);
 
 		const refused = new ApiError(409, 'book.exists');
 		const submitting = new BookUpload(null, fakes({ submitBook: async () => Promise.reject(refused) }).deps);
 		await submitting.choose(PDF);
+		submitting.copyright = 'none';
 		await submitting.proceed();
 		expect([submitting.step, submitting.error]).toEqual(['edit', refused]);
 	});
@@ -209,6 +220,7 @@ describe('uploading', () => {
 		});
 		const flow = new BookUpload(null, deps);
 		await flow.choose(PDF);
+		flow.copyright = 'none';
 		void flow.proceed();
 		await Promise.resolve();
 		expect([flow.step, flow.busy]).toEqual(['uploading', true]);

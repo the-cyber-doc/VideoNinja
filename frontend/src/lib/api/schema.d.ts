@@ -445,7 +445,7 @@ export interface paths {
         get: operations["get_book_api_books__book_id__get"];
         /**
          * Edit Book
-         * @description A book's reference and tags, by any book manager (the library is shared).
+         * @description A book's copyright, reference and tags, by any book manager (the library is shared).
          */
         put: operations["edit_book_api_books__book_id__put"];
         post?: never;
@@ -581,6 +581,26 @@ export interface paths {
         head?: never;
         /** Edit Comment */
         patch: operations["edit_comment_api_comments__comment_id__patch"];
+        trace?: never;
+    };
+    "/api/copyrights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Copyrights
+         * @description Every copyright, in its order (every user: the filters name them too).
+         */
+        get: operations["list_copyrights_api_copyrights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/performers": {
@@ -1385,6 +1405,8 @@ export interface components {
         Annotations: {
             /** All Segments Done */
             all_segments_done: boolean;
+            /** Copyright */
+            copyright: string;
             /**
              * Segments
              * @default []
@@ -1395,11 +1417,15 @@ export interface components {
              * @default []
              */
             tags: components["schemas"]["TagIn"][];
+            /** Url */
+            url?: string | null;
         };
         /** AnnotationsOut */
         AnnotationsOut: {
             /** All Segments Done */
             all_segments_done: boolean;
+            /** Copyright */
+            copyright: string | null;
             /** Original Filename */
             original_filename: string;
             /** Segments */
@@ -1411,6 +1437,8 @@ export interface components {
             tags: components["schemas"]["TagIn"][];
             /** Uploaded By */
             uploaded_by: string | null;
+            /** Url */
+            url: string | null;
         };
         /**
          * ApiError
@@ -1433,6 +1461,8 @@ export interface components {
         };
         /** BookEditIn */
         BookEditIn: {
+            /** Copyright */
+            copyright: string;
             reference: components["schemas"]["Reference"];
             /**
              * Tags
@@ -1447,6 +1477,8 @@ export interface components {
         };
         /** BookIn */
         BookIn: {
+            /** Copyright */
+            copyright: string;
             /** Original Filename */
             original_filename: string;
             /** Pages */
@@ -1464,6 +1496,8 @@ export interface components {
         };
         /** BookOut */
         BookOut: {
+            /** Copyright */
+            copyright: string | null;
             /** Error */
             error: string | null;
             /** Has Text */
@@ -1544,6 +1578,15 @@ export interface components {
             text: string;
             /** User */
             user: string | null;
+        };
+        /** Copyright */
+        Copyright: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** CreateIn */
         CreateIn: {
@@ -1957,6 +2000,8 @@ export interface components {
         SubmitIn: {
             /** All Segments Done */
             all_segments_done: boolean;
+            /** Copyright */
+            copyright: string;
             /** Original Filename */
             original_filename: string;
             /**
@@ -1969,6 +2014,8 @@ export interface components {
              * @default []
              */
             tags: components["schemas"]["TagIn"][];
+            /** Url */
+            url?: string | null;
         };
         /** SubmittedOut */
         SubmittedOut: {
@@ -2226,6 +2273,8 @@ export interface components {
         VideoOut: {
             /** All Segments Done */
             all_segments_done: boolean;
+            /** Copyright */
+            copyright: string | null;
             /** Duration S */
             duration_s: number | null;
             /** Id */
@@ -2240,6 +2289,8 @@ export interface components {
             uploaded_at: string;
             /** Uploaded By */
             uploaded_by: string | null;
+            /** Url */
+            url: string | null;
         };
     };
     responses: never;
@@ -3508,6 +3559,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CommentOut"];
+                };
+            };
+            /** @description An error (core/errors.py: ERRORS) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_copyrights_api_copyrights_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "time-zone"?: string | null;
+                "accept-language"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Copyright"][];
                 };
             };
             /** @description An error (core/errors.py: ERRORS) */

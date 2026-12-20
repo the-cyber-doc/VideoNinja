@@ -1,9 +1,11 @@
 // The Books page's filter and sort: what the pane offers (taken from the books themselves:
-// their references, uploaders and tags), which books a filter keeps, their order, and the
+// their references, uploaders, copyrights and tags), which books a filter keeps, their order, and the
 // choice kept on this device. Pure functions but load/save (localStorage).
-import type { BookRow, Reference, ReferenceName, Tag } from '../api/types';
+import type { BookRow, Copyright, Reference, ReferenceName, Tag } from '../api/types';
 import {
 	bounds,
+	copyrightMatches,
+	copyrightOptions,
 	dayOf,
 	effectiveTags,
 	isRange,
@@ -17,6 +19,7 @@ import {
 	tagOptions,
 	tagsMatch,
 	within,
+	type CopyrightOption,
 	type Range,
 	type TagFilter,
 	type TagOption
@@ -42,6 +45,7 @@ export interface BookFilter {
 	languages: string[];
 	publishers: string[];
 	uploadedBy: (string | null)[]; // display names, null = unknown or deleted; empty: anyone
+	copyrights: string[]; // copyright IDs; empty: any
 	tags: Record<string, TagFilter>;
 }
 
@@ -56,6 +60,7 @@ export const emptyFilter = (): BookFilter => ({
 	languages: [],
 	publishers: [],
 	uploadedBy: [],
+	copyrights: [],
 	tags: {}
 });
 
@@ -67,6 +72,7 @@ export interface FilterOptions {
 	languages: string[];
 	publishers: string[];
 	uploaders: (string | null)[]; // sorted by name, unknown last
+	copyrights: CopyrightOption[]; // those used, in /api/copyrights's order
 	tags: TagOption[]; // in /api/tags's order (by name)
 }
 
@@ -96,7 +102,7 @@ const distinct = (values: (string | null | undefined)[]) =>
 	[...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
 
 /** What the pane offers: the bounds and values found among these books. */
-export function filterOptions(books: BookRow[], tags: Tag[]): FilterOptions {
+export function filterOptions(books: BookRow[], tags: Tag[], copyrights: Copyright[] = []): FilterOptions {
 	const family = familyOf(books);
 	return {
 		year: bounds(books.flatMap((b) => year(b.reference.issued) ?? [])),
@@ -106,6 +112,7 @@ export function filterOptions(books: BookRow[], tags: Tag[]): FilterOptions {
 		languages: distinct(books.map((b) => b.reference.language)),
 		publishers: distinct(books.map((b) => b.reference.publisher)),
 		uploaders: sortNames(books.map((b) => b.uploaded_by)),
+		copyrights: copyrightOptions(books, copyrights),
 		tags: tagOptions(books, tags)
 	};
 }
@@ -124,6 +131,10 @@ export function effective(filter: BookFilter, options: FilterOptions): BookFilte
 		languages: offered(filter.languages, options.languages),
 		publishers: offered(filter.publishers, options.publishers),
 		uploadedBy: offered(filter.uploadedBy, options.uploaders),
+		copyrights: offered(
+			filter.copyrights,
+			options.copyrights.map((c) => c.id)
+		),
 		tags: effectiveTags(filter.tags, options.tags)
 	};
 }
@@ -136,8 +147,9 @@ export function activeCount(filter: BookFilter): number {
 		Number(!!filter.text) +
 		Number(filter.year !== null) +
 		Number(filter.uploadedAt !== null) +
-		[filter.authors, filter.types, filter.languages, filter.publishers, filter.uploadedBy].filter((l) => l.length)
-			.length +
+		[filter.authors, filter.types, filter.languages, filter.publishers, filter.uploadedBy, filter.copyrights].filter(
+			(l) => l.length
+		).length +
 		Object.keys(filter.tags).length
 	);
 }
@@ -160,6 +172,7 @@ export function matches(book: BookRow, filter: BookFilter): boolean {
 		(!filter.languages.length || filter.languages.includes(ref.language ?? '')) &&
 		(!filter.publishers.length || filter.publishers.includes(ref.publisher ?? '')) &&
 		any(filter.uploadedBy, book.uploaded_by) &&
+		copyrightMatches(book, filter.copyrights) &&
 		tagsMatch(book, filter.tags)
 	);
 }
@@ -214,6 +227,7 @@ export function parseFilter(raw: unknown): BookFilter {
 	filter.languages = parseStrings(o.languages);
 	filter.publishers = parseStrings(o.publishers);
 	filter.uploadedBy = parseNames(o.uploadedBy);
+	filter.copyrights = parseStrings(o.copyrights);
 	filter.tags = parseTags(o.tags);
 	return filter;
 }

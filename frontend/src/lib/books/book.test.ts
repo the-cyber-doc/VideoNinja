@@ -19,6 +19,7 @@ const BOOK: BookRow = {
 	uploaded_by: 'Aiko',
 	has_thumbnail: true,
 	has_text: true,
+	copyright: 'kanninkan',
 	tags: [
 		{ id: 'year', value: '1981' },
 		{ id: 'scan', value: null }
@@ -197,8 +198,14 @@ describe('BookPage', () => {
 		await page.save(); // a title is needed
 		expect(deps.editBook).not.toHaveBeenCalled();
 		page.draft.fields.title = 'Ninjutsu, revised';
+		expect(page.copyright).toBe('kanninkan'); // the book's
+		page.copyright = null;
+		await page.save(); // a copyright is needed
+		expect(deps.editBook).not.toHaveBeenCalled();
+		page.copyright = 'standard';
 		await page.save();
 		expect(deps.editBook).toHaveBeenCalledWith(7, {
+			copyright: 'standard',
 			reference: expect.objectContaining({ title: 'Ninjutsu, revised' }),
 			tags: [{ id: 'year', value: '1981' }, { id: 'scan' }]
 		});

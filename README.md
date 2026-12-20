@@ -681,7 +681,7 @@ export, re-add `"id" INTEGER PRIMARY KEY AUTOINCREMENT` on `video`, `segment`,
 `user` and `comment`.
 
 Versions: the app runs on one database version, `EXPECTED_VERSION` in
-`server/app/core/db.py` (now 5), kept in the database itself (`config.db_version`).
+`server/app/core/db.py` (now 7), kept in the database itself (`config.db_version`).
 
 | File | What |
 |---|---|
@@ -703,7 +703,9 @@ database as failing otherwise.
 | 2 | the four containers | `heartbeat` (the encoder's liveness, for `/health`), `video.thumbs_dirty` (segment thumbnails made by the encoder) |
 | 3 | indexes, moderation | Indexes on the columns looked up in the growing tables (video, segment, comment, session, upload), foreign keys included; the `moderator` access (edit and delete anyone's comments), given to the `admin` role; tags' explicit `value_format` (`list`, `regexp`, `free`, `NULL` = no value) with `regexp`, `hint`, `input_mode`, `min_value`, `max_value`, and the `options` access (the Options page), given to the `admin` role |
 | 4 | v0.0.9, books | Books (`book`, `book_has_tags`, `book_annotation`, `book_comment`), `upload.kind` (`video`, `book`, `image`), the `book_mgmt` access (admins) and the `book_mgmt` and `content_mgmt` roles; down: the books are deleted, those users get `uploader` / `video_mgmt` |
-| 5 | full-text search | `book_page` (each page's text, sent by the browser; `book.text_pages`) and FTS5 indexes (trigram tokenizer) over it, the book annotations' quotes and notes and the techniques' comments, kept in step by triggers; the comments on book annotations removed (`book_comment` dropped, its rows with it); the `year` tag bounded to 1950–2080 when it had no bounds and every stored year fits; down: the page text and the indexes go (the browser sends the text again), `book_comment` comes back empty, the bounds stay |
+| 5 | full-text search | `book_page` (each page's text, sent by the browser; `book.text_pages`) and FTS5 indexes (trigram tokenizer) over it, the book annotations' quotes and notes and the techniques' comments, kept in step by triggers; the `year` tag bounded to 1950–2080 when it had no bounds and every stored year fits; down: the page text and the indexes go (the browser sends the text again), the bounds stay |
+| 6 | v0.0.13, proposals | The comments on book annotations removed (`book_comment` dropped, its rows and index with it); `proposed_by` / `proposed_at` on schools, categories, weapons, sections and techniques (entries proposed with "Other…", validated on the Options page); down: `book_comment` comes back empty, the proposal columns go (the entries stay, as ordinary ones) |
+| 7 | copyrights | The `copyright` table (`none`, `kanninkan`, `kacem_zoughari`, `standard`, with their translated names and descriptions), `video.copyright`, `video.url` (the external source) and `book.copyright`, required on every new upload; the existing videos and books get `kanninkan`; down: the table, the columns and their translations go |
 
 Transactions: the API and the encoder write to the same file from two
 processes. Connections (`db.connect`) are in autocommit mode; every change of

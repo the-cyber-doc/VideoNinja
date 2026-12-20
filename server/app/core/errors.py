@@ -74,6 +74,7 @@ ERRORS: dict[str, tuple[int, str]] = {
     "video.not_deletable": (409, "Published or encoding videos cannot be deleted here"),
     # Books (app/api/books.py)
     "book.unknown": (404, "Unknown book"),
+    "copyright.unknown": (422, "Unknown copyright: {copyright}"),
     "book.exists": (409, "This book already exists"),
     "book.not_deletable": (409, "Published books cannot be deleted here"),
     "book.text_pages": (422, "More pages of text than the book has ({pages})"),
@@ -127,6 +128,7 @@ ERRORS: dict[str, tuple[int, str]] = {
     "validation.segment_order": (422, "A segment must end after it begins"),
     "validation.comment_empty": (422, "The comment is empty"),
     "validation.translations": (422, "A text is needed in every language"),
+    "validation.url": (422, "Not a web address (http or https)"),
     "validation.reference_name": (422, "A name is a family name (and a given name) or a literal name"),
     "validation.reference_date": (422, "A date is a year, a month (1-12) and a day (1-31)"),
     "validation.annotation_target": (422, "The annotation must be a JSON object"),
@@ -148,6 +150,7 @@ VALIDATION: dict[str, tuple[str, dict[str, str]]] = {
     "comment_empty": ("validation.comment_empty", {}),
     "translations": ("validation.translations", {}),
     "reference_name": ("validation.reference_name", {}),
+    "url": ("validation.url", {}),
     "reference_date": ("validation.reference_date", {}),
     "annotation_target": ("validation.annotation_target", {}),
 }

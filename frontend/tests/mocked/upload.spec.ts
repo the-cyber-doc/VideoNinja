@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { CATALOG as FULL, KOKU, STAFF } from '../catalog';
+import { checkTip, copyrightSelect, COPYRIGHTS, expectCopyrightChoices, routeCopyrights } from '../copyrights';
 import { touchDrag } from '../viewer';
 import type { Tag } from '../../src/lib/api/types';
 
@@ -99,6 +100,7 @@ async function setup(page: Page, user = UPLOADER, over: Partial<Fake> = {}): Pro
 	await page.route('/api/auth/me', (r) => r.fulfill({ json: user }));
 	await page.route('/api/catalog', (r) => r.fulfill({ json: CATALOG }));
 	await page.route('/api/tags', (r) => r.fulfill({ json: TAGS[r.request().headers()['accept-language']] }));
+	await routeCopyrights(page);
 	await page.route('/api/performers', async (r) => {
 		if (r.request().method() === 'POST') {
 			const { name } = r.request().postDataJSON();
@@ -158,6 +160,10 @@ async function drag(page: Page, from: number, to: number, name = 'Timeline') {
 }
 
 const proceed = (page: Page) => page.getByRole('button', { name: 'Proceed' });
+/** The video's details: copyright, tags, URL, segments' mode. */
+const details = (page: Page) => page.getByRole('region', { name: 'Video details' });
+/** The video's copyright chosen (required before Proceed). */
+const chooseCopyright = (page: Page, label = 'Kanninkan') => copyrightSelect(details(page)).selectOption({ label });
 const allDone = (page: Page) => page.getByRole('checkbox', { name: /All the segments have been created/ });
 
 test('Upload entry: right of Schools, only with the upload access', async ({ page }) => {
@@ -219,6 +225,9 @@ test('modes and the "all segments done" checkbox', async ({ page }) => {
 	await page.getByLabel('Define segments later').check();
 	await expect(allDone(page)).not.toBeChecked();
 	await expect(allDone(page)).toBeDisabled();
+	await expect(proceed(page)).toBeDisabled(); // no copyright yet
+	await expect(page.getByText("Choose the video's copyright.")).toBeVisible();
+	await chooseCopyright(page);
 	await expect(proceed(page)).toBeEnabled();
 
 	await page.getByLabel('This video does not contain any technique segment').check();
@@ -260,6 +269,7 @@ test('the file name above the video, me as uploader and as the author of my segm
 test('segments by drag and by I/O, complete them, proceed: upload then submit', async ({ page }) => {
 	const fake = await setup(page);
 	await openClip(page);
+	await chooseCopyright(page, 'Standard'); // required: the segments then decide
 
 	// 1. Drag across the timeline.
 	await drag(page, 0.1, 0.4);
@@ -303,7 +313,13 @@ test('segments by drag and by I/O, complete them, proceed: upload then submit', 
 
 	const [{ url, body }] = fake.submitted as { url: string; body: Record<string, unknown> }[];
 	expect(url).toMatch(/\/api\/uploads\/abc123\/submit$/);
-	expect(body).toMatchObject({ original_filename: 'clip.webm', all_segments_done: true, tags: [] });
+	expect(body).toMatchObject({
+		original_filename: 'clip.webm',
+		all_segments_done: true,
+		tags: [],
+		copyright: 'standard',
+		url: null
+	});
 	const segments = body.segments as { begin_s: number; end_s: number }[];
 	expect(segments).toHaveLength(2);
 	expect(segments[0]).toMatchObject({
@@ -398,6 +414,7 @@ test('upload server unreachable: the user sees it is retrying', async ({ page })
 	await setup(page);
 	await page.route('/files/**', (r) => r.fulfill({ status: 502 })); // as the dev proxy without tusd
 	await openClip(page);
+	await chooseCopyright(page);
 	await page.getByLabel('Define segments later').check();
 	await proceed(page).click();
 	await expect(page.getByText('The upload server cannot be reached: retrying…')).toBeVisible();
@@ -413,6 +430,7 @@ test("upload refused by the server's hook: its reason, translated", async ({ pag
 		})
 	);
 	await openClip(page);
+	await chooseCopyright(page);
 	await page.getByLabel('Define segments later').check();
 	await proceed(page).click();
 	await expect(page.getByRole('alert')).toHaveText(
@@ -425,6 +443,8 @@ test('leaving keeps the work: picking the same file resumes it', async ({ page }
 	await openClip(page);
 	await drag(page, 0.2, 0.5);
 	await expect(page.getByRole('article', { name: 'Segment 1' })).toBeVisible();
+	await chooseCopyright(page, 'Standard');
+	await details(page).getByLabel('URL', { exact: true }).fill('https://vimeo.com/7');
 	await page.waitForTimeout(600); // saved shortly after each change
 
 	await page.reload();
@@ -433,6 +453,8 @@ test('leaving keeps the work: picking the same file resumes it', async ({ page }
 	await page.getByLabel('Video file').setInputFiles(CLIP);
 	await expect(page.getByText('Unfinished work found for this file: resumed.')).toBeVisible();
 	await expect(page.getByRole('article', { name: 'Segment 1' })).toBeVisible();
+	await expect(copyrightSelect(details(page))).toHaveValue('standard');
+	await expect(details(page).getByLabel('URL', { exact: true })).toHaveValue('https://vimeo.com/7');
 });
 
 test('cancel forgets the work and resets the page', async ({ page }) => {
@@ -621,17 +643,108 @@ test.describe('frame by frame', () => {
 	});
 });
 
-test('video tags come right after the video, before the segment choices', async ({ page }) => {
+/** The video's details in one section under the video: copyright, tags, URL, then the segments' mode. */
+async function detailsInOrder(page: Page) {
+	const section = details(page);
+	await expect(section.getByRole('heading', { name: 'Video details' })).toBeVisible();
+	const order = await section.evaluate((el) => {
+		const video = document.querySelector('video:not([aria-hidden="true"])')!;
+		const parts = [
+			el.querySelector('select[required]')!, // the copyright
+			[...el.querySelectorAll('legend')].find((l) => l.textContent === 'Tags of the video')!,
+			el.querySelector('input[type="url"]')!,
+			el.querySelector('fieldset.mode')!
+		];
+		const follows = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+		return [follows(video, el), ...parts.slice(1).map((p, i) => follows(parts[i], p))];
+	});
+	expect(order).toEqual([true, true, true, true]);
+}
+
+test('video details: copyright, tags, URL and segments in one section, after the video', async ({ page }) => {
 	await setup(page);
 	await openClip(page);
-	const tags = page.locator('.card', { has: page.getByText('Tags of the video') });
-	const before = await tags.evaluate((el) => {
-		const mode = document.querySelector('fieldset.mode')!;
-		const video = document.querySelector('video')!;
-		const follows = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-		return follows(video, el) && follows(el, mode);
+	await detailsInOrder(page);
+	await expect(page.locator('.card', { has: page.getByText('Tags of the video') })).toHaveCount(1); // one card
+});
+
+const DEVICES = [
+	['on a computer', { viewport: { width: 1280, height: 800 } }],
+	['on a phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]
+] as const;
+
+for (const [device, use] of DEVICES) {
+	test.describe(`video details ${device}`, () => {
+		test.use(use);
+
+		test('the copyright: four choices in order, required, explained by its tip, sent', async ({ page }) => {
+			const fake = await setup(page);
+			await openClip(page);
+			const select = copyrightSelect(details(page));
+			await expectCopyrightChoices(select);
+			await expect(select).toHaveValue('');
+			await page.getByLabel('Define segments later').check();
+			await expect(proceed(page)).toBeDisabled();
+			await expect(page.getByText("Choose the video's copyright.")).toBeVisible();
+
+			await checkTip(
+				page,
+				details(page),
+				'Copyright',
+				COPYRIGHTS.en.flatMap((c) => [c.name, c.description])
+			);
+			await select.selectOption({ label: 'Kacem Zoughari' });
+			await expect(select).toHaveValue('kacem_zoughari');
+			await expect(page.getByText("Choose the video's copyright.")).toHaveCount(0);
+			await proceed(page).click();
+			await expect(page.getByRole('status')).toContainText('Uploaded.');
+			const [{ body }] = fake.submitted as { body: Record<string, unknown> }[];
+			expect(body).toMatchObject({ copyright: 'kacem_zoughari', url: null });
+		});
+
+		test('the URL: optional, checked as typed, explained by its tip, sent', async ({ page }) => {
+			const fake = await setup(page);
+			await openClip(page);
+			await chooseCopyright(page);
+			await page.getByLabel('Define segments later').check();
+			await expect(proceed(page)).toBeEnabled(); // none: fine
+			const url = details(page).getByLabel('URL', { exact: true });
+			await expect(url).toHaveAttribute('type', 'url');
+			for (const wrong of ['youtube.com/watch?v=kata', 'ftp://example.com/kata', 'http:///kata']) {
+				await url.fill(wrong);
+				await expect(details(page).getByText('Not a web address')).toBeVisible();
+				await expect(proceed(page)).toBeDisabled();
+				await expect(page.getByText('The URL is not a web address.')).toBeVisible();
+			}
+			await url.fill('https://www.youtube.com/watch?v=kata');
+			await expect(details(page).getByText('Not a web address')).toHaveCount(0);
+			await checkTip(page, details(page), 'URL', ['external source', 'YouTube, Vimeo or Onmitsukage']);
+			await proceed(page).click();
+			await expect(page.getByRole('status')).toContainText('Uploaded.');
+			const [{ body }] = fake.submitted as { body: Record<string, unknown> }[];
+			expect(body).toMatchObject({ copyright: 'kanninkan', url: 'https://www.youtube.com/watch?v=kata' });
+		});
 	});
-	expect(before).toBe(true);
+}
+
+test('video details in French: the choices and the tips translated', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('lang', 'fr'));
+	await setup(page);
+	await page.goto('/upload');
+	await page.getByLabel('Fichier vidéo').setInputFiles(CLIP);
+	const section = page.getByRole('region', { name: 'Détails de la vidéo' });
+	await expect(section).toBeVisible();
+	await expectCopyrightChoices(copyrightSelect(section, 'Droit d’auteur'), 'fr');
+	await checkTip(
+		page,
+		section,
+		'Droit d’auteur',
+		COPYRIGHTS.fr.flatMap((c) => [c.name, c.description]),
+		'fr'
+	);
+	await checkTip(page, section, 'URL', ['YouTube, Vimeo ou Onmitsukage'], 'fr');
+	await section.getByLabel('URL', { exact: true }).fill('youtube');
+	await expect(section.getByText('Ce n’est pas une adresse web')).toBeVisible();
 });
 
 test.describe('on a phone', () => {
@@ -774,6 +887,7 @@ test("a new segment starts with the video's tags, then edited on its own before 
 	await first.getByLabel('Technique').selectOption(KOKU);
 	await first.getByLabel('Performer').selectOption('hatsumi');
 	await allDone(page).check();
+	await chooseCopyright(page);
 	await proceed(page).click();
 	await expect(page.getByRole('status')).toContainText('Uploaded.');
 	const [{ body }] = fake.submitted as { body: Record<string, unknown> }[];
@@ -913,6 +1027,18 @@ test.describe('mass import', () => {
 		await batch(page).getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(batch(page).locator('.chip')).toHaveText(['Place: Dojo', 'Year: 2024']);
 
+		// The copyright of every video: required.
+		await expect(process).toBeDisabled();
+		await expectCopyrightChoices(copyrightSelect(batch(page)));
+		await checkTip(
+			page,
+			batch(page),
+			'Copyright',
+			COPYRIGHTS.en.map((c) => c.description)
+		);
+		await copyrightSelect(batch(page)).selectOption({ label: 'No copyright' });
+		await expect(process).toBeEnabled();
+
 		const loadsBefore = mineLoads;
 		await process.click();
 		await expect(batch(page).getByRole('status')).toContainText('2 video(s) uploaded');
@@ -924,11 +1050,17 @@ test.describe('mass import', () => {
 		expect(fake.submitted).toEqual([
 			{
 				url: expect.stringMatching(/\/api\/uploads\/up1\/submit$/),
-				body: { original_filename: 'clip.webm', all_segments_done: false, segments: [], tags }
+				body: { original_filename: 'clip.webm', all_segments_done: false, segments: [], tags, copyright: 'none' }
 			},
 			{
 				url: expect.stringMatching(/\/api\/uploads\/up2\/submit$/),
-				body: { original_filename: 'clip-6s.webm', all_segments_done: false, segments: [], tags }
+				body: {
+					original_filename: 'clip-6s.webm',
+					all_segments_done: false,
+					segments: [],
+					tags,
+					copyright: 'none'
+				}
 			}
 		]);
 		expect(mineLoads).toBeGreaterThan(loadsBefore); // "my uploads" reloaded
@@ -959,6 +1091,7 @@ test.describe('mass import', () => {
 		});
 		await page.goto('/upload');
 		await batch(page).getByLabel('Add videos').setInputFiles([CLIP, 'tests/fixtures/clip-6s.webm']);
+		await copyrightSelect(batch(page)).selectOption({ label: 'Kanninkan' });
 		await batch(page).getByRole('button', { name: 'Process (2)' }).click();
 		const rows = list(page).getByRole('listitem');
 		await expect(rows.locator('.status')).toHaveText(['Already on the server', 'Failed']);
@@ -978,6 +1111,7 @@ test.describe('mass import', () => {
 		const section = page.getByRole('region', { name: 'Importer plusieurs vidéos' });
 		await section.getByLabel('Ajouter des vidéos').setInputFiles(CLIP);
 		await expect(section.locator('.status')).toHaveText(['En attente']);
+		await copyrightSelect(section, 'Droit d’auteur').selectOption({ label: 'Sans droit d’auteur' });
 		await section.getByRole('button', { name: 'Traiter (1)' }).click();
 		await expect(section.getByRole('alert')).toContainText('Les téléversements sont impossibles');
 		expect(fake.tusRequests).toEqual([]);

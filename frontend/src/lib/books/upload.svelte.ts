@@ -1,7 +1,7 @@
 // The book upload page's steps, as state and actions. The PDF is read on this device
 // first; nothing is sent before Upload.
 //   pick → hashing (SHA-256; a known book stops here) → reading (page count, the PDF's
-//   own title and author, page 1 as the thumbnail) → edit (the reference, tags) →
+//   own title and author, page 1 as the thumbnail) → edit (copyright, reference, tags) →
 //   uploading (tus: the PDF, then the thumbnail) → submitting → done.
 // Its dependencies (API, hashing, PDF reading, tus) are passed in: tests give fakes.
 import type { Upload } from 'tus-js-client';
@@ -56,6 +56,8 @@ export class BookUpload {
 	uploadProgress = $state(0);
 	draft = $state<ReferenceDraft>(emptyDraft());
 	tags = $state<TagIn[]>([]);
+	/** The book's copyright (an ID of /api/copyrights); null: not chosen yet (required). */
+	copyright = $state<string | null>(null);
 	pages = $state<number | null>(null);
 	/** Page 1, shown while editing (an object URL, revoked by reset). */
 	thumbnailSrc = $state('');
@@ -138,7 +140,7 @@ export class BookUpload {
 
 	async proceed() {
 		const file = this.file;
-		if (this.step !== 'edit' || !file || Object.keys(this.problems).length) return;
+		if (this.step !== 'edit' || !file || !this.copyright || Object.keys(this.problems).length) return;
 		this.step = 'uploading';
 		this.error = null;
 		try {
@@ -157,7 +159,8 @@ export class BookUpload {
 				original_filename: name,
 				pages: this.pages,
 				reference: toReference(this.draft),
-				tags: this.tags
+				tags: this.tags,
+				copyright: this.copyright
 			});
 			// In the background, not waited for: a failure leaves it to the viewer (has_text false).
 			this.deps.sendText(id, this.#text).catch(() => {});
@@ -186,6 +189,7 @@ export class BookUpload {
 		this.uploadProgress = 0;
 		this.draft = emptyDraft();
 		this.tags = [];
+		this.copyright = null;
 		this.pages = null;
 		this.thumbnailSrc = '';
 		this.error = null;

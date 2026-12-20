@@ -1,8 +1,8 @@
-// What the Videos and Books filters share: ranges, days, tag criteria (what a filter pane
+// What the Videos and Books filters share: ranges, days, copyrights, tag criteria (what a filter pane
 // offers for each tag the items use, which criteria still apply, whether an item passes),
 // lists of names, and the choice kept on this device. Pure functions but load/save
 // (localStorage). Items carry their own tags (never their segments').
-import type { Tag, TagIn } from '../api/types';
+import type { Copyright, Tag, TagIn } from '../api/types';
 
 /** Both ends included. */
 export type Range = [number, number];
@@ -46,6 +46,24 @@ export function narrowed(range: Range | null, full: Range | null): Range | null 
 
 export const within = (n: number | null | undefined, range: Range) =>
 	n !== null && n !== undefined && n >= range[0] && n <= range[1];
+
+/** A copyright the pane offers: its ID and name. */
+export interface CopyrightOption {
+	id: string;
+	name: string;
+}
+
+/** The copyrights the items use, in /api/copyrights's order; one the list does not know (yet) last, by its ID. */
+export function copyrightOptions(items: { copyright: string | null }[], copyrights: Copyright[]): CopyrightOption[] {
+	const used = new Set(items.flatMap((item) => item.copyright ?? []));
+	const known = copyrights.filter((c) => used.has(c.id)).map(({ id, name }) => ({ id, name }));
+	const unknown = [...used].filter((id) => !copyrights.some((c) => c.id === id)).sort();
+	return [...known, ...unknown.map((id) => ({ id, name: id }))];
+}
+
+/** Whether an item's copyright is one of those chosen (none chosen: any). */
+export const copyrightMatches = (item: { copyright: string | null }, chosen: string[]) =>
+	!chosen.length || chosen.includes(item.copyright ?? '');
 
 /** Display names sorted, null (unknown or deleted) last. */
 export const sortNames = (names: (string | null)[]) =>

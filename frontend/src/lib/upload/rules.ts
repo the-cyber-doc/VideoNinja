@@ -1,6 +1,8 @@
 // Rules of the upload page, kept out of the components (unit-tested).
 import { BUKI } from '../catalog.svelte';
 import type { Submit, UploadLimits } from '../api/types';
+import { compilePattern } from '../tags';
+import { rules } from '../validation';
 import type { Annotation, Draft, DraftSegment, Mode } from './draft.svelte';
 
 /** "Define later": not done, read-only. "No technique segment": done, read-only. Else: the user's choice. */
@@ -46,8 +48,36 @@ export function canProceed(draft: Annotation, duration: number, playable: boolea
 	return draft.segments.length > 0 || draft.mode === 'later';
 }
 
+const URL_PATTERN = compilePattern(rules.video_url.pattern.slice(1, -1))!; // without its anchors
+
+/** Whether a source URL is refused (the server's rule: http or https, a host, not too long); '' is none. */
+export function urlProblem(url: string): boolean {
+	const value = url.trim();
+	if (!value) return false;
+	if (value.length > rules.video_url.max_length || !URL_PATTERN.test(value)) return true;
+	if (!/^https?:\/\/[^/?#]/.test(value)) return true; // a host right after the scheme (the URL parser would skip slashes)
+	try {
+		return !new URL(value).hostname;
+	} catch {
+		return true;
+	}
+}
+
+/** What the video's details lack before Proceed: a copyright, then a valid URL ('' = nothing). */
+export function detailsProblem(annotation: Pick<Annotation, 'copyright' | 'url'>): 'copyright' | 'url' | '' {
+	if (!annotation.copyright) return 'copyright';
+	return urlProblem(annotation.url) ? 'url' : '';
+}
+
+/** The details as the server takes them (only sent once `detailsProblem` has nothing). */
+export const sentDetails = (annotation: Pick<Annotation, 'copyright' | 'url'>) => ({
+	copyright: annotation.copyright ?? '',
+	url: annotation.url.trim() || null
+});
+
 export function submitBody(draft: Draft): Submit {
 	return {
+		...sentDetails(draft),
 		original_filename: draft.originalFilename,
 		all_segments_done: allSegmentsDone(draft.mode, draft.allSegmentsDone),
 		segments: draft.segments.map((s) => ({

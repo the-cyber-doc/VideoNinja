@@ -53,14 +53,28 @@ def test_reference_and_tags_edited_by_any_book_manager(admin, caplog):  # noqa: 
     book_id = submit(admin, finished(admin)).json()["id"]
     aiko = logged_in(admin, "aiko", "book_mgmt")
     reference = {**REFERENCE, "title": "Ninjutsu, revised", "edition": "2"}
-    r = aiko.put(f"/api/books/{book_id}", json={"reference": reference, "tags": [{"id": "rain"}]})
+    r = aiko.put(
+        f"/api/books/{book_id}", json={"reference": reference, "copyright": "kanninkan", "tags": [{"id": "rain"}]}
+    )
     assert r.status_code == 200, r.text
     assert (without_nulls(r.json()["reference"]), r.json()["tags"]) == (reference, [{"id": "rain", "value": None}])
     assert json.loads(sql("SELECT reference FROM book")[0][0]) == reference
+    r = aiko.put(f"/api/books/{book_id}", json={"reference": reference, "copyright": "standard"})
+    assert r.json()["copyright"] == "standard"
+    assert sql("SELECT copyright FROM book") == [("standard",)]
+    r = aiko.put(f"/api/books/{book_id}", json={"reference": reference, "copyright": "nope"})
+    assert (r.status_code, r.json()["code"]) == (422, "copyright.unknown")
+    r = aiko.put(f"/api/books/{book_id}", json={"reference": reference})
+    assert r.json()["code"] == "validation.missing"
     assert f"book.edited book_id={book_id}" in caplog.text
-    r = aiko.put(f"/api/books/{book_id}", json={"reference": reference, "tags": [{"id": "nope"}]})
+    r = aiko.put(
+        f"/api/books/{book_id}", json={"reference": reference, "copyright": "kanninkan", "tags": [{"id": "nope"}]}
+    )
     assert (r.status_code, r.json()["code"]) == (422, "tag.unknown")
-    assert aiko.put("/api/books/99", json={"reference": reference}).json()["code"] == "book.unknown"
+    assert (
+        aiko.put("/api/books/99", json={"reference": reference, "copyright": "kanninkan"}).json()["code"]
+        == "book.unknown"
+    )
 
 
 def test_a_new_first_page_for_a_published_book(admin):  # noqa: F811
@@ -182,7 +196,7 @@ def test_annotations_need_book_mgmt(admin):  # noqa: F811
         ("patch", "/api/book-annotations/1", {}),
         ("delete", "/api/book-annotations/1", None),
         ("put", "/api/book-annotations/1/image", {"upload": "0" * 32}),
-        ("put", f"/api/books/{book_id}", {"reference": REFERENCE}),
+        ("put", f"/api/books/{book_id}", {"reference": REFERENCE, "copyright": "kanninkan"}),
         ("put", f"/api/books/{book_id}/thumbnail", {"upload": "0" * 32}),
         ("get", f"/api/books/{book_id}", None),
     ]:

@@ -69,5 +69,13 @@
 		/>
 	{/if}
 
+	{#if options.copyrights.length}
+		<Checklist
+			legend={t('filter.copyright')}
+			items={options.copyrights.map((c) => ({ value: c.id, label: c.name }))}
+			bind:selected={filter.copyrights}
+		/>
+	{/if}
+
 	<TagFilters options={options.tags} bind:tags={filter.tags} />
 </FilterDialog>

@@ -10,6 +10,7 @@ import threading
 import pyotp
 import pytest
 
+from app import queries
 from app.core import clock, limits, paths
 from app.domain.references import Reference
 from app.encoder import books, checks, queue
@@ -70,6 +71,7 @@ def submit(client, tus_id, thumbnail=None, **extra):
         "original_filename": "densho.pdf",
         "pages": 12,
         "reference": REFERENCE,
+        "copyright": "kanninkan",
         "tags": [{"id": "note", "value": "scan"}],
         **extra,
     }
@@ -144,6 +146,7 @@ def test_submit_then_list(admin, caplog):  # noqa: F811
         "error": None,
         "pages": 12,
         "reference": REFERENCE,
+        "copyright": "kanninkan",
         "uploaded_at": listed["uploaded_at"],
         "uploaded_by": "Admin",
         "has_thumbnail": False,
@@ -152,6 +155,22 @@ def test_submit_then_list(admin, caplog):  # noqa: F811
     }
     assert submit(admin, finished(admin, sha="3" * 64)).status_code == 201  # newest first
     assert [b["id"] for b in admin.get("/api/books").json()] == [book_id + 1, book_id]
+
+
+def test_a_book_needs_a_known_copyright(admin, monkeypatch):  # noqa: F811
+    tus_id = finished(admin)
+    body = {"upload": tus_id, "original_filename": "densho.pdf", "reference": REFERENCE}
+    assert admin.post("/api/books", json=body).json()["code"] == "validation.missing"
+    r = submit(admin, tus_id, copyright="mine")
+    assert (r.status_code, r.json()["code"]) == (422, "copyright.unknown")
+    known = queries.copyrights.known
+    answers = iter([True, False])  # checked again inside the write
+    monkeypatch.setattr(queries.copyrights, "known", lambda con, copyright_id: next(answers))
+    assert submit(admin, tus_id).json()["code"] == "copyright.unknown"
+    assert sql("SELECT count(*) FROM book") == [(0,)]
+    monkeypatch.setattr(queries.copyrights, "known", known)
+    assert submit(admin, tus_id, copyright="kacem_zoughari").status_code == 201
+    assert sql("SELECT copyright FROM book") == [("kacem_zoughari",)]
 
 
 def test_submit_refused(admin):  # noqa: F811
@@ -254,7 +273,13 @@ def test_old_uploads_waiting_for_a_book_are_kept(admin):  # noqa: F811
 def test_a_video_submit_refuses_a_book_upload(admin):  # noqa: F811
     r = admin.post(
         f"/api/uploads/{finished(admin)}/submit",
-        json={"original_filename": "kata.mov", "all_segments_done": False, "segments": [], "tags": []},
+        json={
+            "original_filename": "kata.mov",
+            "all_segments_done": False,
+            "copyright": "kanninkan",
+            "segments": [],
+            "tags": [],
+        },
     )
     assert (r.status_code, r.json()["code"]) == (404, "upload.unknown")
 

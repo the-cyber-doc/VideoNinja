@@ -7,6 +7,7 @@ import * as books from './books';
 import * as catalog from './catalog';
 import { ApiError } from './client';
 import * as comments from './comments';
+import * as copyrights from './copyrights';
 import * as performers from './performers';
 import * as profile from './profile';
 import * as proposals from './proposals';
@@ -149,6 +150,7 @@ const CALLS: [string, () => Promise<unknown>, string, string, unknown][] = [
 	['verify setup token', () => setup.verifyToken('tok'), 'POST', '/api/setup/verify', { token: 'tok' }],
 	['setup totp', () => setup.newTotp('tok', 'admin'), 'POST', '/api/setup/totp', { token: 'tok', username: 'admin' }],
 	['tags', tags.listTags, 'GET', '/api/tags', undefined],
+	['copyrights', copyrights.listCopyrights, 'GET', '/api/copyrights', undefined],
 	['tag definitions', tags.listTagDefinitions, 'GET', '/api/admin/tags', undefined],
 	['create tag', () => tags.createTag(TAG), 'POST', '/api/admin/tags', TAG],
 	['save tag', () => tags.saveTag('old id', TAG), 'PUT', '/api/admin/tags/old%20id', TAG],
@@ -156,10 +158,17 @@ const CALLS: [string, () => Promise<unknown>, string, string, unknown][] = [
 	['limits', uploads.uploadLimits, 'GET', '/api/uploads/limits', undefined],
 	[
 		'submit',
-		() => uploads.submit('a/b', { original_filename: 'k.mp4', all_segments_done: true, segments: [], tags: [] }),
+		() =>
+			uploads.submit('a/b', {
+				original_filename: 'k.mp4',
+				all_segments_done: true,
+				segments: [],
+				tags: [],
+				copyright: 'none'
+			}),
 		'POST',
 		'/api/uploads/a%2Fb/submit',
-		{ original_filename: 'k.mp4', all_segments_done: true, segments: [], tags: [] }
+		{ original_filename: 'k.mp4', all_segments_done: true, segments: [], tags: [], copyright: 'none' }
 	],
 	['my uploads', uploads.myUploads, 'GET', '/api/uploads/mine', undefined],
 	['retry', () => uploads.retry(4), 'POST', '/api/videos/4/retry', {}],
@@ -182,28 +191,40 @@ const CALLS: [string, () => Promise<unknown>, string, string, unknown][] = [
 	['annotations', () => videos.getAnnotations(5), 'GET', '/api/videos/5/annotations', undefined],
 	[
 		'save annotations',
-		() => videos.saveAnnotations(5, { all_segments_done: false, segments: [], tags: [] }),
+		() => videos.saveAnnotations(5, { all_segments_done: false, segments: [], tags: [], copyright: 'none', url: null }),
 		'PUT',
 		'/api/videos/5/annotations',
-		{ all_segments_done: false, segments: [], tags: [] }
+		{ all_segments_done: false, segments: [], tags: [], copyright: 'none', url: null }
 	],
 	['books', books.listBooks, 'GET', '/api/books', undefined],
 	[
 		'submit book',
 		() =>
-			books.submitBook({ upload: 'u', original_filename: 'd.pdf', reference: { type: 'book', title: 'T' }, tags: [] }),
+			books.submitBook({
+				upload: 'u',
+				original_filename: 'd.pdf',
+				reference: { type: 'book', title: 'T' },
+				tags: [],
+				copyright: 'none'
+			}),
 		'POST',
 		'/api/books',
-		{ upload: 'u', original_filename: 'd.pdf', reference: { type: 'book', title: 'T' }, tags: [] }
+		{
+			upload: 'u',
+			original_filename: 'd.pdf',
+			reference: { type: 'book', title: 'T' },
+			tags: [],
+			copyright: 'none'
+		}
 	],
 	['delete book', () => books.deleteBook(3), 'DELETE', '/api/books/3', undefined],
 	['book', () => books.getBook(3), 'GET', '/api/books/3', undefined],
 	[
 		'edit book',
-		() => books.editBook(3, { reference: { type: 'book', title: 'T' }, tags: [] }),
+		() => books.editBook(3, { reference: { type: 'book', title: 'T' }, tags: [], copyright: 'none' }),
 		'PUT',
 		'/api/books/3',
-		{ reference: { type: 'book', title: 'T' }, tags: [] }
+		{ reference: { type: 'book', title: 'T' }, tags: [], copyright: 'none' }
 	],
 	['replace thumbnail', () => books.replaceThumbnail(3, 'u'), 'PUT', '/api/books/3/thumbnail', { upload: 'u' }],
 	[

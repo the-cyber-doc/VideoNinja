@@ -37,6 +37,10 @@ export interface Annotation {
 	allSegmentsDone: boolean;
 	segments: DraftSegment[];
 	tags: TagIn[];
+	/** The copyright's ID (/api/copyrights); null: not chosen yet (required to proceed). */
+	copyright: string | null;
+	/** Where the content comes from (YouTube, Vimeo…), as typed; '' = none. */
+	url: string;
 }
 
 export interface Draft extends Annotation {
@@ -75,9 +79,12 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 
 /** Drafts saved by earlier versions, brought up to date: filename → originalFilename;
  * segments placed by school › level (before categories and sections) keep their
- * school, times and tags, and get their technique chosen again (its ID changed). */
+ * school, times and tags, and get their technique chosen again (its ID changed);
+ * no copyright nor URL yet: to be chosen. */
 function upgrade(draft: Draft & { filename?: string }): Draft {
 	if (!draft.originalFilename && draft.filename) draft.originalFilename = draft.filename;
+	draft.copyright ??= null;
+	draft.url ??= '';
 	delete draft.filename;
 	for (const segment of draft.segments as (DraftSegment & { level?: string })[]) {
 		if (segment.section !== undefined) continue;
@@ -111,6 +118,8 @@ export function newDraft(sha256: string, file: File): Draft {
 		mode: null,
 		allSegmentsDone: false,
 		segments: [],
-		tags: []
+		tags: [],
+		copyright: null,
+		url: ''
 	};
 }

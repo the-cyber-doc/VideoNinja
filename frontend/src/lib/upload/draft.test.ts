@@ -29,6 +29,8 @@ describe('drafts on this device', () => {
 	it('an earlier version’s draft brought up to date', async () => {
 		const old = {
 			...newDraft('a'.repeat(64), file),
+			copyright: undefined, // before copyrights and URLs
+			url: undefined,
 			originalFilename: '',
 			filename: 'old.mov',
 			segments: [
@@ -50,6 +52,7 @@ describe('drafts on this device', () => {
 		await saveDraft(old as unknown as Draft);
 		const draft = (await loadDraft('a'.repeat(64)))!;
 		expect(draft.originalFilename).toBe('old.mov');
+		expect([draft.copyright, draft.url]).toEqual([null, '']); // to be chosen
 		expect('filename' in draft).toBe(false);
 		expect(draft.segments[0]).toMatchObject({ school: 'gyokko', category: '', weapon: '', section: '', technique: '' });
 		expect('level' in draft.segments[0]).toBe(false);

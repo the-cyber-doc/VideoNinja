@@ -48,6 +48,8 @@ test('one word in everything: a video, its segment, a book, its pages, a note, a
 	await page.getByLabel('Video file').setInputFiles(VIDEO);
 	await expect(page.locator(PLAYER)).toBeVisible();
 	await page.getByLabel('This video does not contain any technique segment').check();
+	const details = page.getByRole('region', { name: 'Video details' }); // not the mass import's
+	await details.getByLabel('Copyright', { exact: true }).selectOption('kanninkan');
 	await page.getByRole('button', { name: 'Proceed' }).click();
 	await expect(page.getByRole('status')).toContainText('Uploaded.', { timeout: 60_000 });
 	const video = async () =>
@@ -60,6 +62,7 @@ test('one word in everything: a video, its segment, a book, its pages, a note, a
 	const saved = await page.request.put(`api/videos/${ids.video}/annotations`, {
 		data: {
 			all_segments_done: true,
+			copyright: 'kanninkan',
 			tags: [outdoor, { id: 'search_remark', value: 'a quokka kata' }],
 			segments: [
 				{
@@ -83,6 +86,10 @@ test('one word in everything: a video, its segment, a book, its pages, a note, a
 	await page.getByLabel('Family name').fill('Sato');
 	await page.getByLabel('Given name').fill('Hana');
 	await page.getByLabel('Date', { exact: true }).fill('2026');
+	await page
+		.getByRole('region', { name: 'Upload a book' })
+		.getByLabel('Copyright', { exact: true })
+		.selectOption('kanninkan');
 	await page.getByRole('button', { name: 'Upload', exact: true }).click();
 	await expect(page.getByText('Uploaded: the book is published')).toBeVisible({ timeout: 60_000 });
 	const book = async () =>

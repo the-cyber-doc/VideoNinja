@@ -452,3 +452,38 @@ def test_v6_drops_the_comments_on_annotations_and_brings_proposals(database, mon
         " VALUES (1, 5, 'en', 'Back in the scroll', 'x', 'x')",
     )
     assert sql(database, "SELECT rowid FROM book_comment_fts WHERE book_comment_fts MATCH '\"scroll\"'") == [(1,)]
+
+
+def test_v7_brings_copyrights_and_urls(database, monkeypatch):
+    """v6 → v7: the four copyrights (in order, translated), existing videos and books the
+    Kanninkan's, no URL. v7 → v6: columns, table and translations go, the content stays."""
+    build(database, 6)
+    sql(
+        database,
+        "INSERT INTO video (original_sha256, original_filename, uploaded_at) VALUES ('b', 'kata.mp4', 'x')",
+    )
+    sql(
+        database,
+        "INSERT INTO book (sha256sum, original_filename, reference, uploaded_at) VALUES ('c', 'densho.pdf', '{}', 'x')",
+    )
+    monkeypatch.setattr(db, "EXPECTED_VERSION", 7)
+    db.migrate()
+    assert sql(
+        database,
+        "SELECT c.id, n.en, n.fr, d.en IS NOT NULL AND d.fr IS NOT NULL FROM copyright c"
+        " JOIN translation n ON n.id = c.name JOIN translation d ON d.id = c.description ORDER BY c.position",
+    ) == [
+        ("none", "No copyright", "Sans droit d\u2019auteur", 1),
+        ("kanninkan", "Kanninkan", "Kanninkan", 1),
+        ("kacem_zoughari", "Kacem Zoughari", "Kacem Zoughari", 1),
+        ("standard", "Standard", "Standard", 1),
+    ]
+    assert sql(database, "SELECT copyright, url FROM video") == [("kanninkan", None)]
+    assert sql(database, "SELECT copyright FROM book") == [("kanninkan",)]
+
+    monkeypatch.setattr(db, "EXPECTED_VERSION", 6)
+    db.migrate()
+    assert sql(database, "SELECT name FROM sqlite_master WHERE name = 'copyright'") == []
+    assert sql(database, "SELECT count(*) FROM translation WHERE id LIKE 'copyright.%'") == [(0,)]
+    assert sql(database, "SELECT original_filename FROM video") == [("kata.mp4",)]
+    assert sql(database, "SELECT original_filename FROM book") == [("densho.pdf",)]

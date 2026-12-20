@@ -15,7 +15,9 @@ const draftOf = (sha256: string, f: File): Draft => ({
 	mode: 'later',
 	allSegmentsDone: false,
 	segments: [],
-	tags: []
+	tags: [],
+	copyright: 'kanninkan',
+	url: ''
 });
 
 /** Fakes for every dependency; `callbacks` holds the upload's, to drive it. */

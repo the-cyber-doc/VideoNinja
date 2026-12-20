@@ -92,6 +92,8 @@ export class BookPage {
 	editing = $state(false);
 	draft = $state<ReferenceDraft>() as ReferenceDraft;
 	tags = $state<TagIn[]>([]);
+	/** The copyright chosen (an ID of /api/copyrights); null: none (required to save). */
+	copyright = $state<string | null>(null);
 	saving = $state(false);
 	saved = $state(false);
 	downloading = $state(false);
@@ -180,17 +182,22 @@ export class BookPage {
 	edit() {
 		this.draft = toDraft(this.book.reference);
 		this.tags = this.book.tags.map((t) => (t.value == null ? { id: t.id } : { id: t.id, value: t.value }));
+		this.copyright = this.book.copyright;
 		this.saved = false;
 		this.error = null;
 		this.editing = true;
 	}
 
 	async save() {
-		if (!this.editing || Object.keys(this.problems).length) return;
+		if (!this.editing || !this.copyright || Object.keys(this.problems).length) return;
 		this.saving = true;
 		this.error = null;
 		try {
-			this.book = await this.deps.editBook(this.book.id, { reference: toReference(this.draft), tags: this.tags });
+			this.book = await this.deps.editBook(this.book.id, {
+				copyright: this.copyright,
+				reference: toReference(this.draft),
+				tags: this.tags
+			});
 			this.editing = false;
 			this.saved = true;
 		} catch (e) {

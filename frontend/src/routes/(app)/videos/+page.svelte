@@ -15,7 +15,8 @@
 	import { formatTime } from '#lib/time.js';
 	import { offline, removeVideos, savedVideos } from '#lib/offline.svelte.js';
 	import SavedBadge from '#lib/SavedBadge.svelte';
-	import type { Tag, VideoRow } from '#lib/api/types.js';
+	import type { Copyright, Tag, VideoRow } from '#lib/api/types.js';
+	import { listCopyrights } from '#lib/api/copyrights.js';
 	import { listTags } from '#lib/api/tags.js';
 	import { listVideos } from '#lib/api/videos.js';
 	import FilterPane from '#lib/videos/FilterPane.svelte';
@@ -34,6 +35,7 @@
 	const allowed = $derived(hasAccess('video_mgmt'));
 	let videos = $state<VideoRow[] | null>(null);
 	let tags = $state<Tag[]>([]); // for the filter: names, kinds and list values
+	let copyrights = $state<Copyright[]>([]); // for the filter: names, order
 	let error = $state<unknown>(null);
 	let failed = $state<Record<number, boolean>>({});
 	const saved = page.url.searchParams.has('saved'); // back from the panel
@@ -51,13 +53,17 @@
 			(list) => (tags = list),
 			(e) => (error = e)
 		);
+		listCopyrights().then(
+			(list) => (copyrights = list),
+			(e) => (error = e)
+		);
 	});
 
 	// The filter as chosen (kept as is, even what no video offers now), and what applies of it.
 	let filter = $state(loadFilter());
 	let paneOpen = $state(false);
 	$effect(() => saveFilter($state.snapshot(filter)));
-	const options = $derived(filterOptions(videos ?? [], tags));
+	const options = $derived(filterOptions(videos ?? [], tags, copyrights));
 	const applied = $derived(effective(filter, options));
 	const active = $derived(activeCount(applied));
 	const kept = $derived(

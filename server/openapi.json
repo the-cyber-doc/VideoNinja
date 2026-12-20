@@ -407,6 +407,13 @@
             "title": "All Segments Done",
             "type": "boolean"
           },
+          "copyright": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Copyright",
+            "type": "string"
+          },
           "segments": {
             "default": [],
             "items": {
@@ -424,10 +431,24 @@
             "maxItems": 50,
             "title": "Tags",
             "type": "array"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "pattern": "^https?://\\S+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "required": [
-          "all_segments_done"
+          "all_segments_done",
+          "copyright"
         ],
         "title": "Annotations",
         "type": "object"
@@ -437,6 +458,17 @@
           "all_segments_done": {
             "title": "All Segments Done",
             "type": "boolean"
+          },
+          "copyright": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copyright"
           },
           "original_filename": {
             "title": "Original Filename",
@@ -468,10 +500,23 @@
               }
             ],
             "title": "Uploaded By"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "required": [
           "all_segments_done",
+          "copyright",
+          "url",
           "original_filename",
           "uploaded_by",
           "segments"
@@ -531,6 +576,13 @@
       },
       "BookEditIn": {
         "properties": {
+          "copyright": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Copyright",
+            "type": "string"
+          },
           "reference": {
             "$ref": "#/components/schemas/Reference"
           },
@@ -545,7 +597,8 @@
           }
         },
         "required": [
-          "reference"
+          "reference",
+          "copyright"
         ],
         "title": "BookEditIn",
         "type": "object"
@@ -565,6 +618,13 @@
       },
       "BookIn": {
         "properties": {
+          "copyright": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Copyright",
+            "type": "string"
+          },
           "original_filename": {
             "maxLength": 255,
             "minLength": 1,
@@ -622,13 +682,25 @@
         "required": [
           "upload",
           "original_filename",
-          "reference"
+          "reference",
+          "copyright"
         ],
         "title": "BookIn",
         "type": "object"
       },
       "BookOut": {
         "properties": {
+          "copyright": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copyright"
+          },
           "error": {
             "anyOf": [
               {
@@ -713,7 +785,8 @@
           "uploaded_by",
           "has_thumbnail",
           "has_text",
-          "tags"
+          "tags",
+          "copyright"
         ],
         "title": "BookOut",
         "type": "object"
@@ -869,6 +942,29 @@
           "mine"
         ],
         "title": "CommentOut",
+        "type": "object"
+      },
+      "Copyright": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description"
+        ],
+        "title": "Copyright",
         "type": "object"
       },
       "CreateIn": {
@@ -2245,6 +2341,13 @@
             "title": "All Segments Done",
             "type": "boolean"
           },
+          "copyright": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^[a-z0-9_]+$",
+            "title": "Copyright",
+            "type": "string"
+          },
           "original_filename": {
             "maxLength": 255,
             "minLength": 1,
@@ -2269,11 +2372,25 @@
             "maxItems": 50,
             "title": "Tags",
             "type": "array"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "pattern": "^https?://\\S+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "required": [
           "original_filename",
-          "all_segments_done"
+          "all_segments_done",
+          "copyright"
         ],
         "title": "SubmitIn",
         "type": "object"
@@ -3108,6 +3225,17 @@
             "title": "All Segments Done",
             "type": "boolean"
           },
+          "copyright": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copyright"
+          },
           "duration_s": {
             "anyOf": [
               {
@@ -3152,6 +3280,17 @@
               }
             ],
             "title": "Uploaded By"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "required": [
@@ -3162,7 +3301,9 @@
           "all_segments_done",
           "segment_count",
           "uploaded_by",
-          "tags"
+          "tags",
+          "copyright",
+          "url"
         ],
         "title": "VideoOut",
         "type": "object"
@@ -4944,7 +5085,7 @@
         ]
       },
       "put": {
-        "description": "A book's reference and tags, by any book manager (the library is shared).",
+        "description": "A book's copyright, reference and tags, by any book manager (the library is shared).",
         "operationId": "edit_book_api_books__book_id__put",
         "parameters": [
           {
@@ -5502,6 +5643,76 @@
         "summary": "Edit Comment",
         "tags": [
           "comments"
+        ]
+      }
+    },
+    "/api/copyrights": {
+      "get": {
+        "description": "Every copyright, in its order (every user: the filters name them too).",
+        "operationId": "list_copyrights_api_copyrights_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "time-zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time-Zone"
+            }
+          },
+          {
+            "in": "header",
+            "name": "accept-language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Copyright"
+                  },
+                  "title": "Response List Copyrights Api Copyrights Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An error (core/errors.py: ERRORS)"
+          }
+        },
+        "summary": "List Copyrights",
+        "tags": [
+          "copyrights"
         ]
       }
     },

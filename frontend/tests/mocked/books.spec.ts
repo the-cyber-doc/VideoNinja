@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { BookRow, Tag } from '../../src/lib/api/types';
 import { CATALOG, KOKU } from '../catalog';
+import { checkTip, copyrightSelect, COPYRIGHTS, expectCopyrightChoices, routeCopyrights } from '../copyrights';
 import { pdfAnnotations } from '../pdf-annotations';
 import { bluish, drag, drawnColor, pageBox, touchDrag, yellowish } from '../viewer';
 
@@ -47,6 +48,7 @@ test('in French', async ({ page }) => {
 	await setup(page);
 	await page.route('/api/books', (r) => r.fulfill({ json: [] }));
 	await page.route('/api/tags', (r) => r.fulfill({ json: [] }));
+	await routeCopyrights(page);
 	await page.goto('/books');
 	await expect(page.getByRole('heading', { name: 'Livres', level: 1 })).toBeVisible();
 	await expect(page.getByText('Pas encore de livre.')).toBeVisible();
@@ -70,6 +72,7 @@ async function uploading(page: Page, user: object = BOOKS) {
 	await setup(page, user);
 	const fake: Fake = { exists: false, submitted: [], texts: [], tus: [], books: [] };
 	await page.route('/api/tags', (r) => r.fulfill({ json: TAGS }));
+	await routeCopyrights(page);
 	await page.route('/api/uploads/limits', (r) =>
 		r.fulfill({ json: { max_bytes: 20 * 1024 ** 3, extensions: ['mp4'], book_max_bytes: 1024 ** 3 } })
 	);
@@ -159,6 +162,9 @@ test('a PDF read here: its title, author and first page; the reference; uploaded
 	await book.getByLabel('Add a tag').selectOption('year');
 	await book.getByLabel('Value', { exact: true }).fill('1981');
 	await book.getByRole('button', { name: 'Add', exact: true }).click();
+	// Its copyright: required, before the reference.
+	await expect(page.getByRole('button', { name: 'Upload', exact: true })).toBeDisabled();
+	await copyrightSelect(book).selectOption({ label: 'Kacem Zoughari' });
 
 	await page.getByRole('button', { name: 'Upload', exact: true }).click();
 	await expect(page.getByText('Uploaded: the book is published in a few seconds.')).toBeVisible();
@@ -183,7 +189,8 @@ test('a PDF read here: its title, author and first page; the reference; uploaded
 				issued: { 'date-parts': [[1981]] },
 				author: [{ family: 'Hatsumi', given: 'Masaaki' }]
 			},
-			tags: [{ id: 'year', value: '1981' }]
+			tags: [{ id: 'year', value: '1981' }],
+			copyright: 'kacem_zoughari'
 		}
 	]);
 	// Its pages' text, read by EmbedPDF before the upload, sent for the search once submitted.
@@ -222,6 +229,7 @@ const BOOK: BookRow = {
 	uploaded_by: 'Aiko',
 	has_thumbnail: true,
 	has_text: true,
+	copyright: 'kanninkan',
 	tags: []
 };
 
@@ -293,7 +301,8 @@ const LIBRARY: BookRow[] = [
 		},
 		uploaded_at: '2026-10-24T10:00:00+02:00',
 		pages: null,
-		uploaded_by: 'Ren'
+		uploaded_by: 'Ren',
+		copyright: 'kacem_zoughari'
 	},
 	{
 		...BOOK,
@@ -341,6 +350,14 @@ test('filter and sort: a pane with what the books offer, applied at once, kept o
 	await pane.getByRole('button', { name: 'Done' }).click();
 	await expect(page.getByRole('button', { name: 'Filter and sort (3 active)' })).toBeVisible();
 	await expect(page.getByRole('status').first()).toHaveText('1 of 3 book(s) shown');
+	await page.getByRole('button', { name: 'Filter and sort (3 active)' }).click();
+	// Their copyrights, in the list's order: any of those checked.
+	const copyrights = pane.getByRole('group', { name: 'Copyright' });
+	await expect(copyrights.locator('label')).toHaveText(['Kanninkan', 'Kacem Zoughari']);
+	await copyrights.getByLabel('Kanninkan').check();
+	await expect(pane.getByRole('status')).toHaveText('0 of 3 book(s) shown'); // the manuscript is Kacem's
+	await copyrights.getByLabel('Kanninkan').uncheck();
+	await pane.getByRole('button', { name: 'Done' }).click();
 
 	// Kept on this device: the same after a reload.
 	await page.reload();
@@ -360,6 +377,89 @@ test('filter and sort: a pane with what the books offer, applied at once, kept o
 	await pane.getByRole('button', { name: 'Close' }).click();
 	await expect(pane).toBeHidden();
 	await expect.poll(() => order(page)).toEqual(['3', '2', '1']);
+});
+
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+/** Whether `a` comes before `b` in the page. */
+const precedes = async (a: Locator, b: Locator) =>
+	a.evaluate((x, y) => !!(x.compareDocumentPosition(y!) & Node.DOCUMENT_POSITION_FOLLOWING), await b.elementHandle());
+
+for (const [device, use] of [
+	['on a computer', { viewport: { width: 1280, height: 800 } }],
+	['on a phone', PHONE]
+] as const) {
+	test.describe(`a book's copyright ${device}`, () => {
+		test.use(use);
+
+		test('at the upload: before the reference, required, explained by its tip', async ({ page }) => {
+			const fake = await uploading(page);
+			await page.goto('/upload');
+			await page.getByLabel('Choose a PDF file').setInputFiles(PDF);
+			const book = page.getByRole('region', { name: 'Upload a book' });
+			await expect(book.getByLabel('Title *')).toHaveValue('Togakure-ryu Densho');
+			const select = copyrightSelect(book);
+			await expectCopyrightChoices(select);
+			await expect(select).toHaveValue('');
+			expect(await precedes(select, book.getByLabel('Title *'))).toBe(true); // the reference comes after it
+			await checkTip(
+				page,
+				book,
+				'Copyright',
+				COPYRIGHTS.en.flatMap((c) => [c.name, c.description])
+			);
+			const upload = book.getByRole('button', { name: 'Upload', exact: true });
+			await expect(upload).toBeDisabled();
+			await select.selectOption({ label: 'No copyright' });
+			await upload.click();
+			await expect(page.getByText('Uploaded: the book is published in a few seconds.')).toBeVisible();
+			expect(fake.submitted).toEqual([expect.objectContaining({ copyright: 'none' })]);
+		});
+
+		test('on its page: the stored one selected, changed, saved with the reference', async ({ page }) => {
+			await viewing(page);
+			const puts: Record<string, unknown>[] = [];
+			await page.route('/api/books/7', (r) => {
+				if (r.request().method() !== 'PUT') return r.fallback();
+				const body = r.request().postDataJSON();
+				puts.push(body);
+				return r.fulfill({ json: { ...BOOK, id: 7, original_filename: 'book.pdf', pages: 1, ...body } });
+			});
+			await page.goto('/books/7');
+			await page.getByRole('button', { name: 'Edit the reference' }).click();
+			const form = page.locator('section.card.edit');
+			const select = copyrightSelect(form);
+			await expect(select).toHaveValue('kanninkan');
+			await expectCopyrightChoices(select);
+			expect(await precedes(select, form.getByLabel('Title *'))).toBe(true); // before the reference
+			await checkTip(
+				page,
+				form,
+				'Copyright',
+				COPYRIGHTS.en.map((c) => c.description)
+			);
+			await select.selectOption({ label: 'Standard' });
+			await form.getByRole('button', { name: 'Save' }).click();
+			await expect(page.getByText('Reference saved.')).toBeVisible();
+			expect(puts).toEqual([expect.objectContaining({ copyright: 'standard' })]);
+		});
+	});
+}
+
+test('a book’s copyright in French: the choices and the tip translated', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('lang', 'fr'));
+	await uploading(page);
+	await page.goto('/upload');
+	await page.getByLabel('Choisir un fichier PDF').setInputFiles(PDF);
+	const book = page.getByRole('region', { name: 'Téléverser un livre' });
+	const select = copyrightSelect(book, 'Droit d’auteur');
+	await expectCopyrightChoices(select, 'fr');
+	await checkTip(
+		page,
+		book,
+		'Droit d’auteur',
+		COPYRIGHTS.fr.map((c) => c.description),
+		'fr'
+	);
 });
 
 // --- one book: the viewer (EmbedPDF really runs here), its annotations saved through the API ---

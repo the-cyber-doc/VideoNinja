@@ -2,21 +2,25 @@
 // themselves), which videos a filter keeps, their order, and the choice kept on this
 // device. Pure functions but load/save (localStorage). Only the video's own tags (not
 // its segments').
-import type { Tag, VideoRow } from '../api/types';
+import type { Copyright, Tag, VideoRow } from '../api/types';
 import {
 	bounds,
+	copyrightMatches,
+	copyrightOptions,
 	dayOf,
 	effectiveTags,
 	isRange,
 	load,
 	narrowed,
 	parseNames,
+	parseStrings,
 	parseTags,
 	save,
 	sortNames,
 	tagOptions,
 	tagsMatch,
 	within,
+	type CopyrightOption,
 	type Range,
 	type TagFilter,
 	type TagOption
@@ -37,6 +41,7 @@ export interface VideoFilter {
 	duration: Range | null; // whole seconds; null: any
 	uploadedAt: Range | null; // days (dayOf); null: any
 	uploadedBy: (string | null)[]; // display names, null = unknown or deleted; empty: anyone
+	copyrights: string[]; // copyright IDs; empty: any
 	tags: Record<string, TagFilter>;
 }
 
@@ -46,6 +51,7 @@ export const emptyFilter = (): VideoFilter => ({
 	duration: null,
 	uploadedAt: null,
 	uploadedBy: [],
+	copyrights: [],
 	tags: {}
 });
 
@@ -53,17 +59,19 @@ export interface FilterOptions {
 	duration: Range | null; // null: no video has a duration
 	uploadedAt: Range | null; // null: no video
 	uploaders: (string | null)[]; // sorted by name, unknown last
+	copyrights: CopyrightOption[]; // those used, in /api/copyrights's order
 	tags: TagOption[]; // in /api/tags's order (by name)
 }
 
 const seconds = (v: Pick<VideoRow, 'duration_s'>) => (v.duration_s == null ? null : Math.floor(v.duration_s));
 
 /** What the pane offers: the bounds and values found among these videos. Tags no video uses are left out. */
-export function filterOptions(videos: VideoRow[], tags: Tag[]): FilterOptions {
+export function filterOptions(videos: VideoRow[], tags: Tag[], copyrights: Copyright[] = []): FilterOptions {
 	return {
 		duration: bounds(videos.map(seconds).filter((s) => s !== null)),
 		uploadedAt: bounds(videos.map((v) => dayOf(v.uploaded_at))),
 		uploaders: sortNames(videos.map((v) => v.uploaded_by)),
+		copyrights: copyrightOptions(videos, copyrights),
 		tags: tagOptions(videos, tags)
 	};
 }
@@ -75,6 +83,7 @@ export function effective(filter: VideoFilter, options: FilterOptions): VideoFil
 		duration: narrowed(filter.duration, options.duration),
 		uploadedAt: narrowed(filter.uploadedAt, options.uploadedAt),
 		uploadedBy: filter.uploadedBy.filter((name) => options.uploaders.includes(name)),
+		copyrights: filter.copyrights.filter((id) => options.copyrights.some((c) => c.id === id)),
 		tags: effectiveTags(filter.tags, options.tags)
 	};
 }
@@ -87,6 +96,7 @@ export function activeCount(filter: VideoFilter): number {
 		Number(filter.duration !== null) +
 		Number(filter.uploadedAt !== null) +
 		Number(filter.uploadedBy.length > 0) +
+		Number(filter.copyrights.length > 0) +
 		Object.keys(filter.tags).length
 	);
 }
@@ -97,6 +107,7 @@ export function matches(video: VideoRow, filter: VideoFilter): boolean {
 		(!filter.duration || within(seconds(video), filter.duration)) &&
 		(!filter.uploadedAt || within(dayOf(video.uploaded_at), filter.uploadedAt)) &&
 		(!filter.uploadedBy.length || filter.uploadedBy.includes(video.uploaded_by)) &&
+		copyrightMatches(video, filter.copyrights) &&
 		tagsMatch(video, filter.tags)
 	);
 }
@@ -132,6 +143,7 @@ export function parseFilter(raw: unknown): VideoFilter {
 	if (isRange(o.duration)) filter.duration = o.duration;
 	if (isRange(o.uploadedAt)) filter.uploadedAt = o.uploadedAt;
 	filter.uploadedBy = parseNames(o.uploadedBy);
+	filter.copyrights = parseStrings(o.copyrights);
 	filter.tags = parseTags(o.tags);
 	return filter;
 }

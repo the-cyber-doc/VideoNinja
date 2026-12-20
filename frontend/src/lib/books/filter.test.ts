@@ -27,6 +27,7 @@ const book = (id: number, reference: Partial<Reference>, more: Partial<BookRow> 
 	uploaded_by: 'Aiko',
 	has_thumbnail: true,
 	has_text: true,
+	copyright: 'kanninkan',
 	tags: [],
 	...more
 });
@@ -85,8 +86,28 @@ describe('what the pane offers', () => {
 			languages: [],
 			publishers: [],
 			uploaders: [],
+			copyrights: [],
 			tags: []
 		});
+	});
+});
+
+describe('copyrights', () => {
+	it('those used, offered in the list’s order; any of those chosen kept', () => {
+		const books = [book(1, {}), book(2, {}, { copyright: 'none' }), book(3, {}, { copyright: null })];
+		const copyrights = [
+			{ id: 'none', name: 'No copyright', description: '' },
+			{ id: 'kanninkan', name: 'Kanninkan', description: '' }
+		];
+		const offered = filterOptions(books, TAGS, copyrights);
+		expect(offered.copyrights).toEqual([
+			{ id: 'none', name: 'No copyright' },
+			{ id: 'kanninkan', name: 'Kanninkan' }
+		]);
+		const e = effective({ ...emptyFilter(), copyrights: ['none', 'standard'] }, offered);
+		expect(e.copyrights).toEqual(['none']);
+		expect(books.filter((b) => matches(b, e)).map((b) => b.id)).toEqual([2]);
+		expect(activeCount(e)).toBe(1);
 	});
 });
 
@@ -235,9 +256,10 @@ describe('kept on this device', () => {
 				types: ['book', 'novel', 7],
 				authors: 'x',
 				uploadedBy: [1, null],
+				copyrights: ['none', 2],
 				tags: { a: 'b' }
 			})
-		).toEqual({ ...emptyFilter(), types: ['book'], uploadedBy: [null] });
+		).toEqual({ ...emptyFilter(), types: ['book'], uploadedBy: [null], copyrights: ['none'] });
 		expect(parseFilter({ sort: { key: 'year', dir: 'up' } }).sort).toEqual(emptyFilter().sort);
 		expect(parseFilter(null)).toEqual(emptyFilter());
 	});

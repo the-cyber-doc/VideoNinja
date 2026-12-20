@@ -40,6 +40,8 @@ async function upload(page: Page, file: string) {
 	await page.getByLabel('Video file').setInputFiles(`tests/fixtures/${file}`);
 	await expect(page.locator(PLAYER)).toBeVisible();
 	await page.getByLabel('This video does not contain any technique segment').check();
+	const details = page.getByRole('region', { name: 'Video details' }); // not the mass import's
+	await details.getByLabel('Copyright', { exact: true }).selectOption('kanninkan');
 	await page.getByRole('button', { name: 'Proceed' }).click();
 	await expect(page.getByRole('status')).toContainText('Uploaded.', { timeout: 60_000 });
 }
@@ -88,7 +90,7 @@ test('three videos uploaded by two users, encoded, published, tagged', async ({ 
 	};
 	for (const [file, list] of Object.entries(tags)) {
 		const saved = await page.request.put(`api/videos/${id[file]}/annotations`, {
-			data: { all_segments_done: true, tags: list, segments: [] }
+			data: { all_segments_done: true, copyright: file === A ? 'standard' : 'kanninkan', tags: list, segments: [] }
 		});
 		expect(saved.status()).toBe(200);
 	}
@@ -118,6 +120,7 @@ test('the pane offers what the videos have', async ({ page }) => {
 		'Duration',
 		'Uploaded on',
 		'Uploaded by',
+		'Copyright',
 		'Flag',
 		'Level',
 		'Location',
@@ -138,6 +141,12 @@ test('the pane offers what the videos have', async ({ page }) => {
 	await expect(group(page, 'Level').locator('.values')).toHaveText(/3\s*7/);
 	await expect(group(page, 'Note').getByRole('searchbox')).toHaveAttribute('placeholder', 'Contains…');
 	await expect(group(page, 'Flag').getByLabel('With this tag')).not.toBeChecked();
+	// The copyrights used, in their order; one checked: its videos only.
+	await expect(group(page, 'Copyright').locator('label')).toHaveText(['Kanninkan', 'Standard']);
+	await group(page, 'Copyright').getByLabel('Standard').check();
+	await expect(shown(page)).toHaveText('1 of 3 video(s) shown');
+	await group(page, 'Copyright').getByLabel('Standard').uncheck();
+	await expect(shown(page)).toHaveText('3 of 3 video(s) shown');
 });
 
 test('sort: by upload date and by duration, each way', async ({ page }) => {

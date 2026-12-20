@@ -14,8 +14,9 @@
 	import { hasAccess } from '#lib/session.svelte.js';
 	import AnnotationPanel from '#lib/upload/AnnotationPanel.svelte';
 	import { addPerformer, listPerformers as loadPerformers } from '#lib/api/performers.js';
+	import { listCopyrights } from '#lib/api/copyrights.js';
 	import { listTags as loadTags } from '#lib/api/tags.js';
-	import type { Performer, Tag } from '#lib/api/types.js';
+	import type { Copyright, Performer, Tag } from '#lib/api/types.js';
 	import type { Annotation } from '#lib/upload/draft.svelte.js';
 	import { getAnnotations, saveAnnotations } from '#lib/api/videos.js';
 	import { videoUrl } from '#lib/media.js';
@@ -33,6 +34,7 @@
 	let saved = ''; // the annotation as loaded or last saved: unsaved changes ask before leaving
 	let performers = $state<Performer[]>([]);
 	let tags = $state<Tag[]>([]);
+	let copyrights = $state<Copyright[]>([]);
 	let saving = $state(false);
 	let error = $state<unknown>(null);
 
@@ -75,9 +77,13 @@
 
 	$effect(() => {
 		if (!allowed) return;
-		void i18n.lang; // tag names are translated by the server
+		void i18n.lang; // tag and copyright names are translated by the server
 		loadTags().then(
 			(list) => (tags = list),
+			(e) => (error = e)
+		);
+		listCopyrights().then(
+			(list) => (copyrights = list),
 			(e) => (error = e)
 		);
 	});
@@ -125,6 +131,7 @@
 				{catalog}
 				{performers}
 				{tags}
+				{copyrights}
 				busy={saving}
 				{focus}
 				onaddperformer={newPerformer}

@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
 	listRoles: vi.fn(),
 	listPerformers: vi.fn(),
 	listTags: vi.fn(),
+	listCopyrights: vi.fn(),
 	listTagDefinitions: vi.fn(),
 	listProposals: vi.fn(),
 	uploadLimits: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('#lib/api/auth.js', () => ({ currentUser: api.currentUser }));
 vi.mock('#lib/api/users.js', () => ({ listUsers: api.listUsers, listRoles: api.listRoles }));
 vi.mock('#lib/api/performers.js', () => ({ listPerformers: api.listPerformers }));
 vi.mock('#lib/api/tags.js', () => ({ listTags: api.listTags, listTagDefinitions: api.listTagDefinitions }));
+vi.mock('#lib/api/copyrights.js', () => ({ listCopyrights: api.listCopyrights }));
 vi.mock('#lib/api/proposals.js', () => ({ listProposals: api.listProposals }));
 vi.mock('#lib/api/uploads.js', () => ({ uploadLimits: api.uploadLimits, uploadsAvailable: api.uploadsAvailable }));
 vi.mock('#lib/api/books.js', () => ({
@@ -129,11 +131,13 @@ describe('upload page', () => {
 	it('its access first; what the annotation needs and what the server takes', async () => {
 		api.listPerformers.mockResolvedValue([{ id: 'p' }]);
 		api.listTags.mockResolvedValue([{ id: 't' }]);
+		api.listCopyrights.mockResolvedValue([{ id: 'none' }]);
 		api.uploadLimits.mockResolvedValue({ max_bytes: 1, extensions: ['mp4'], book_max_bytes: 1 });
 		api.uploadsAvailable.mockResolvedValue(false);
 		expect(await uploadPage(event({ user: user('upload') }).event)).toEqual({
 			performers: [{ id: 'p' }],
 			tags: [{ id: 't' }],
+			copyrights: [{ id: 'none' }],
 			limits: { max_bytes: 1, extensions: ['mp4'], book_max_bytes: 1 },
 			available: false,
 			error: null
@@ -145,9 +149,11 @@ describe('upload page', () => {
 		const failed = new ApiError(0, 'network');
 		for (const fn of [api.listPerformers, api.uploadLimits, api.uploadsAvailable]) fn.mockRejectedValue(failed);
 		api.listTags.mockResolvedValue([]);
+		api.listCopyrights.mockResolvedValue([]);
 		expect(await uploadPage(event({ user: user('upload') }).event)).toEqual({
 			performers: [],
 			tags: [],
+			copyrights: [],
 			limits: null,
 			available: true,
 			error: failed
@@ -167,13 +173,25 @@ describe('books page', () => {
 	it('needs the book_mgmt access; the books and tags, or the failure', async () => {
 		api.listBooks.mockResolvedValue([{ id: 1 }]);
 		api.listTags.mockResolvedValue([{ id: 'year' }]);
+		api.listCopyrights.mockResolvedValue([{ id: 'none' }]);
 		const { event: e, depends } = event({ user: user('book_mgmt') });
-		expect(await booksPage(e)).toEqual({ books: [{ id: 1 }], tags: [{ id: 'year' }], error: null });
+		expect(await booksPage(e)).toEqual({
+			books: [{ id: 1 }],
+			tags: [{ id: 'year' }],
+			copyrights: [{ id: 'none' }],
+			error: null
+		});
 		expect(depends).toHaveBeenCalledWith('app:books', 'app:lang');
 		const failure = new ApiError(500, 'internal');
 		api.listBooks.mockRejectedValue(failure);
 		api.listTags.mockRejectedValue(failure);
-		expect(await booksPage(event({ user: user('book_mgmt') }).event)).toEqual({ books: [], tags: [], error: failure });
+		api.listCopyrights.mockRejectedValue(failure);
+		expect(await booksPage(event({ user: user('book_mgmt') }).event)).toEqual({
+			books: [],
+			tags: [],
+			copyrights: [],
+			error: failure
+		});
 		expect(await redirectOf(booksPage(event({ user: user('video_mgmt') }).event) as Promise<unknown>)).toBe('/');
 		expect(await redirectOf(booksPage(event({ user: null }).event) as Promise<unknown>)).toBe('/');
 	});
@@ -189,11 +207,13 @@ describe('one book', () => {
 		api.getBook.mockResolvedValue({ id: 7, status: 'published' });
 		api.listAnnotations.mockResolvedValue([{ id: 1 }]);
 		api.listTags.mockResolvedValue([{ id: 'year' }]);
+		api.listCopyrights.mockResolvedValue([{ id: 'none' }]);
 		const { promise, depends } = load('7');
 		expect(await promise).toEqual({
 			book: { id: 7, status: 'published' },
 			annotations: [{ id: 1 }],
 			tags: [{ id: 'year' }],
+			copyrights: [{ id: 'none' }],
 			error: null
 		});
 		expect(depends).toHaveBeenCalledWith('app:lang');
@@ -204,11 +224,18 @@ describe('one book', () => {
 	it('not published: no annotations asked; an unknown book or a bad ID', async () => {
 		api.getBook.mockResolvedValue({ id: 7, status: 'queued' });
 		api.listTags.mockResolvedValue([]);
+		api.listCopyrights.mockResolvedValue([]);
 		expect((await load('7').promise)?.annotations).toEqual([]);
 		expect(api.listAnnotations).not.toHaveBeenCalled();
 		const failure = new ApiError(404, 'book.unknown');
 		api.getBook.mockRejectedValue(failure);
-		expect(await load('7').promise).toEqual({ book: null, annotations: [], tags: [], error: failure });
+		expect(await load('7').promise).toEqual({
+			book: null,
+			annotations: [],
+			tags: [],
+			copyrights: [],
+			error: failure
+		});
 		for (const id of ['x', '0', '1.5'])
 			expect((await load(id).promise.catch((e: { status: number }) => e))!.status).toBe(404);
 	});

@@ -69,6 +69,9 @@ test('upload: through tusd, encoded by the encoder, published', async ({ page })
 	await first.getByPlaceholder("Performer's name").fill('Stack Test');
 	await first.getByRole('button', { name: 'Add' }).first().click();
 	await page.getByRole('checkbox', { name: /All the segments have been created/ }).check();
+	const details = page.getByRole('region', { name: 'Video details' });
+	await details.getByLabel('Copyright', { exact: true }).selectOption('standard');
+	await details.getByLabel('URL', { exact: true }).fill('https://www.youtube.com/watch?v=stack');
 	await page.getByRole('button', { name: 'Proceed' }).click();
 	await expect(page.getByRole('status')).toContainText('Uploaded.', { timeout: 60_000 });
 
@@ -121,10 +124,14 @@ test("a segment's link opens its video's page, on that segment (the admin manage
 test('a segment added on the Videos page gets its thumbnail from the encoder', async ({ page }) => {
 	await logIn(page);
 	const annotations = await (await page.request.get(`api/videos/${segment.video}/annotations`)).json();
+	// As chosen at the upload.
+	expect(annotations).toMatchObject({ copyright: 'standard', url: 'https://www.youtube.com/watch?v=stack' });
 	const kept = annotations.segments.map(({ created_by: _, ...s }: Record<string, unknown>) => s);
 	const saved = await page.request.put(`api/videos/${segment.video}/annotations`, {
 		data: {
 			all_segments_done: true,
+			copyright: annotations.copyright,
+			url: annotations.url,
 			tags: annotations.tags,
 			segments: [...kept, { begin_s: 3, end_s: 4, technique: KOKU, performer: kept[0].performer, tags: [] }]
 		}
@@ -155,6 +162,7 @@ test('mass import: several videos in two picks, tagged alike, uploaded, encoded 
 	await batch.getByLabel('Add a tag').selectOption({ label: 'Year' });
 	await batch.getByLabel('A year, e.g. 2024').fill('2025');
 	await batch.getByRole('button', { name: 'Add', exact: true }).click();
+	await batch.getByLabel('Copyright', { exact: true }).selectOption('none');
 	await batch.getByRole('button', { name: 'Process (2)' }).click();
 	await expect(batch.getByRole('status')).toContainText('2 video(s) uploaded', { timeout: 60_000 });
 
@@ -170,18 +178,28 @@ test('mass import: several videos in two picks, tagged alike, uploaded, encoded 
 		original_filename: string;
 		segment_count: number;
 		all_segments_done: boolean;
+		copyright: string | null;
+		url: string | null;
 		tags: { id: string; value?: string | null }[];
 	}[];
 	const imported = videos
 		.filter((v) => v.original_filename.startsWith('batch-'))
-		.map(({ original_filename, segment_count, all_segments_done, tags }) => ({
+		.map(({ original_filename, segment_count, all_segments_done, copyright, url, tags }) => ({
 			original_filename,
 			segment_count,
 			all_segments_done,
+			copyright,
+			url,
 			tags
 		}))
 		.sort((a, b) => a.original_filename.localeCompare(b.original_filename));
-	const tagged = { segment_count: 0, all_segments_done: false, tags: [{ id: 'year', value: '2025' }] };
+	const tagged = {
+		segment_count: 0,
+		all_segments_done: false,
+		copyright: 'none', // the batch's
+		url: null,
+		tags: [{ id: 'year', value: '2025' }]
+	};
 	expect(imported).toEqual([
 		{ original_filename: 'batch-a.webm', ...tagged },
 		{ original_filename: 'batch-b.webm', ...tagged }
@@ -224,7 +242,12 @@ test('Options: a tag value in use cannot be removed, nor its tag deleted', async
 	const annotations = await (await page.request.get(`api/videos/${segment.video}/annotations`)).json();
 	const kept = annotations.segments.map(({ created_by: _, ...s }: Record<string, unknown>) => s);
 	const saved = await page.request.put(`api/videos/${segment.video}/annotations`, {
-		data: { all_segments_done: true, tags: [{ id: 'source', value: 'youtube' }], segments: kept }
+		data: {
+			all_segments_done: true,
+			copyright: annotations.copyright,
+			tags: [{ id: 'source', value: 'youtube' }],
+			segments: kept
+		}
 	});
 	expect(saved.status()).toBe(200);
 

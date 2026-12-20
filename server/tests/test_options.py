@@ -343,7 +343,12 @@ def test_save_unknown_or_onto_another_tag(admin):
 
 def test_the_annotation_follows_the_new_rule(admin):
     created(admin)
-    body = {"all_segments_done": True, "tags": [{"id": "place", "value": "dojo"}], "segments": []}
+    body = {
+        "all_segments_done": True,
+        "copyright": "kanninkan",
+        "tags": [{"id": "place", "value": "dojo"}],
+        "segments": [],
+    }
     assert admin.put("/api/videos/1/annotations", json=body).status_code == 200
     admin.put(
         "/api/admin/tags/place", json={**PLACE, "values": [{"id": "hall", "previous_id": "dojo", "names": NAMES}]}

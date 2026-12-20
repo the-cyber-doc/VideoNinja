@@ -23,6 +23,8 @@ const video = (id: number, over: Partial<VideoRow> = {}): VideoRow => ({
 	all_segments_done: false,
 	segment_count: 0,
 	uploaded_by: 'Hana',
+	copyright: 'kanninkan',
+	url: null,
 	tags: [],
 	...over
 });
@@ -95,7 +97,13 @@ describe('options', () => {
 	});
 
 	it('no video: nothing to offer', () => {
-		expect(filterOptions([], TAGS)).toEqual({ duration: null, uploadedAt: null, uploaders: [], tags: [] });
+		expect(filterOptions([], TAGS)).toEqual({
+			duration: null,
+			uploadedAt: null,
+			uploaders: [],
+			copyrights: [],
+			tags: []
+		});
 		const [only] = filterOptions(
 			[video(1, { tags: [{ id: 'location', value: 'x' }] })],
 			[{ ...TAGS[1], values: undefined }]
@@ -106,6 +114,41 @@ describe('options', () => {
 	it('days in the browser timezone, shown as dates', () => {
 		expect(dayOf('2027-01-15T09:00:00+00:00') - dayOf('2027-01-14T09:00:00+00:00')).toBe(1);
 		expect(formatDay(dayOf('2027-01-15T12:00:00Z'), 'en-GB')).toBe('15/01/2027');
+	});
+});
+
+describe('copyrights', () => {
+	const COPYRIGHTS = [
+		{ id: 'none', name: 'No copyright', description: '' },
+		{ id: 'kanninkan', name: 'Kanninkan', description: '' },
+		{ id: 'standard', name: 'Standard', description: '' }
+	];
+	const videos = [
+		video(1, { copyright: 'standard' }),
+		video(2),
+		video(3, { copyright: 'gone' }),
+		video(4, { copyright: null })
+	];
+	const offered = filterOptions(videos, TAGS, COPYRIGHTS);
+	const kept = (copyrights: string[]) => {
+		const e = effective({ ...emptyFilter(), copyrights }, offered);
+		return videos.filter((v) => matches(v, e)).map((v) => v.id);
+	};
+
+	it('those used, in the list’s order; one the list does not know by its ID, last', () => {
+		expect(offered.copyrights).toEqual([
+			{ id: 'kanninkan', name: 'Kanninkan' },
+			{ id: 'standard', name: 'Standard' },
+			{ id: 'gone', name: 'gone' }
+		]);
+		expect(filterOptions(videos, TAGS).copyrights.map((c) => c.id)).toEqual(['gone', 'kanninkan', 'standard']);
+	});
+
+	it('any of those chosen; one no video uses any more is dropped', () => {
+		expect(kept([])).toEqual([1, 2, 3, 4]);
+		expect(kept(['standard', 'kanninkan'])).toEqual([1, 2]);
+		expect(kept(['none'])).toEqual([1, 2, 3, 4]); // not offered: no criterion
+		expect(activeCount(effective({ ...emptyFilter(), copyrights: ['gone', 'none'] }, offered))).toBe(1);
 	});
 });
 
@@ -146,6 +189,7 @@ describe('active criteria', () => {
 			duration: [30, 60],
 			uploadedAt: [0, 1],
 			uploadedBy: ['Hana'],
+			copyrights: [],
 			tags: { archive: { present: true } }
 		};
 		expect(activeCount(effective(f, options))).toBe(5);
@@ -185,6 +229,7 @@ describe('kept on this device', () => {
 			duration: [1, 2],
 			uploadedAt: [3, 4],
 			uploadedBy: ['Hana', null],
+			copyrights: ['none'],
 			tags: { a: { values: ['x'] }, b: { range: [1, 2] }, c: { text: 'x' }, d: { present: true } }
 		};
 		saveFilter(f);

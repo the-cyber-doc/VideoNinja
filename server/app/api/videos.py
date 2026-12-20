@@ -17,7 +17,8 @@ from .. import queries
 from ..core import clock, db, limits, settings
 from ..core.errors import ApiError
 from ..core.validation import RULES, field
-from ..domain import audit, segments, tusd
+from ..domain import audit, copyrights, segments, tusd
+from ..domain.copyrights import CopyrightId, SourceUrl
 from ..domain.segments import SegmentIn, TagIn
 from ..queries.users import User
 from .deps import rebuild_after_write, require_access, user_zone
@@ -35,6 +36,8 @@ class SubmitIn(BaseModel):
     all_segments_done: bool
     segments: list[SegmentIn] = Field(default=[], max_length=500)
     tags: list[TagIn] = Field(default=[], max_length=50)
+    copyright: CopyrightId  # a "copyright" row's id: required
+    url: SourceUrl = None  # where the content comes from (http or https); blank: none
 
 
 class AvailabilityOut(BaseModel):
@@ -98,10 +101,12 @@ def submit(
     # Before waiting for the upload: a wrong annotation is refused at once (outside the
     # write, so checked again inside it: tags can change on the Options page meanwhile).
     segments.check(con, body.tags, body.segments)
+    copyrights.check(con, body.copyright)
 
     _wait_finished(con, tus_id)
     with db.write(con):
         segments.check(con, body.tags, body.segments)
+        copyrights.check(con, body.copyright)
         upload = queries.uploads.upload(con, tus_id)
         if upload is None or upload["user"] != me.id or upload["state"] == "deleted" or upload["kind"] != "video":
             raise ApiError("upload.unknown")
@@ -117,6 +122,8 @@ def submit(
             me.id,
             clock.at(0, zone),
             tus_id,
+            body.copyright,
+            body.url,
         )
         for tag in body.tags:
             queries.videos.insert_video_tag(con, video_id, tag.id, tag.value)

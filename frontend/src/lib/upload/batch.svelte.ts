@@ -74,6 +74,8 @@ export class BatchImport {
 	items = $state<BatchItem[]>([]);
 	/** Given to every video. */
 	tags = $state<TagIn[]>([]);
+	/** Every video's copyright (an ID of /api/copyrights): required before Process. */
+	copyright = $state<string | null>(null);
 	running = $state(false);
 	error = $state<unknown>(null);
 	/** The server cannot receive uploads now (its tusd is not running). */
@@ -128,7 +130,7 @@ export class BatchImport {
 
 	/** Send every waiting or failed file, one at a time; added ones too, even during the run. */
 	async process() {
-		if (this.running) return;
+		if (this.running || !this.copyright) return;
 		const run = (this.#run = new AbortController());
 		this.running = true;
 		this.error = null;
@@ -182,7 +184,8 @@ export class BatchImport {
 				original_filename: item.file.name,
 				all_segments_done: false, // segments: later, on the Videos page
 				segments: [],
-				tags: $state.snapshot(this.tags)
+				tags: $state.snapshot(this.tags),
+				copyright: this.copyright!
 			});
 			item.status = 'done';
 			this.queued++;

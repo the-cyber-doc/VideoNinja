@@ -79,7 +79,9 @@ def test_needs_video_mgmt(admin):
         ("get", "/media/video/1"),
         ("get", "/media/video/1/thumbnail"),
     ]:
-        r = getattr(kenji, method)(url, **({"json": {"all_segments_done": True}} if method == "put" else {}))
+        r = getattr(kenji, method)(
+            url, **({"json": {"all_segments_done": True, "copyright": "kanninkan"}} if method == "put" else {})
+        )
         assert r.status_code == 403, url
     # The video_mgmt role: performers and tags too (they were for uploaders only).
     sql("UPDATE user SET role = 'video_mgmt' WHERE username = 'kenji'")
@@ -93,6 +95,8 @@ def test_list_published_videos(admin):
     add_video(4, uploaded_at="2025-12-01T00:00:00+00:00")
     sql("UPDATE video SET uploaded_by = 1 WHERE id = 1")  # the admin: its display name
     sql("UPDATE video SET uploaded_by = 0 WHERE id = 4")  # the deleted user: unknown
+    sql("UPDATE video SET copyright = 'standard', url = 'https://youtu.be/kata' WHERE id = 1")
+    sql("UPDATE video SET copyright = 'none' WHERE id = 4")
     sql("INSERT INTO video_has_tags (video, tag, value) VALUES (1, 'place', 'Noda'), (1, 'year', '2026')")
     sql("INSERT INTO video_has_tags (video, tag, value) VALUES (3, 'place', 'Tokyo')")  # not published
     assert admin.get("/api/videos").json() == [
@@ -102,6 +106,8 @@ def test_list_published_videos(admin):
             "uploaded_at": "2026-03-01T00:00:00+00:00",
             "duration_s": 30.0,
             "all_segments_done": True,
+            "copyright": None,
+            "url": None,
             "segment_count": 0,
             "uploaded_by": None,
             "tags": [],
@@ -112,6 +118,8 @@ def test_list_published_videos(admin):
             "uploaded_at": "2026-01-01T00:00:00Z",
             "duration_s": 60.5,
             "all_segments_done": False,
+            "copyright": "standard",
+            "url": "https://youtu.be/kata",
             "segment_count": 2,
             "uploaded_by": "Admin",
             "tags": [{"id": "place", "value": "Noda"}, {"id": "year", "value": "2026"}],
@@ -122,6 +130,8 @@ def test_list_published_videos(admin):
             "uploaded_at": "2025-12-01T00:00:00+00:00",
             "duration_s": 30.0,
             "all_segments_done": False,
+            "copyright": "none",
+            "url": None,
             "segment_count": 0,
             "uploaded_by": None,
             "tags": [],
@@ -133,10 +143,12 @@ def test_list_published_videos(admin):
 def test_get_annotations(admin):
     sql("INSERT INTO video_has_tags (video, tag, value) VALUES (1, 'place', 'dojo')")
     sql("INSERT INTO segment_has_tags (segment, tag, value) VALUES (2, 'place', 'outdoor')")
-    sql("UPDATE video SET uploaded_by = 1")
+    sql("UPDATE video SET uploaded_by = 1, copyright = 'kanninkan', url = 'https://vimeo.com/1'")
     sql("UPDATE segment SET created_by = 1 WHERE id = 1")  # segment 2: author unknown
     assert admin.get("/api/videos/1/annotations").json() == {
         "all_segments_done": False,
+        "copyright": "kanninkan",
+        "url": "https://vimeo.com/1",
         "original_filename": "a.mp4",
         "uploaded_by": "Admin",
         "tags": [{"id": "place", "value": "dojo"}],
@@ -174,6 +186,7 @@ def test_authors_by_display_name(admin, tmp_path, monkeypatch):
     kenji = user_login("kenji", USER_PASSWORD, pyotp.TOTP(secret).now())
     body = {
         "all_segments_done": False,
+        "copyright": "kanninkan",
         "segments": [
             {
                 "id": 1,
@@ -194,6 +207,7 @@ def test_authors_by_display_name(admin, tmp_path, monkeypatch):
 def test_save_keeps_ids_adds_and_removes(admin):
     body = {
         "all_segments_done": True,
+        "copyright": "kanninkan",
         "tags": [{"id": "place", "value": "outdoor"}],
         "segments": [
             {
@@ -253,14 +267,41 @@ def test_save_keeps_ids_adds_and_removes(admin):
     ],
 )
 def test_save_validation(admin, segment, error):
-    r = admin.put("/api/videos/1/annotations", json={"all_segments_done": False, "segments": [segment]})
+    r = admin.put(
+        "/api/videos/1/annotations", json={"all_segments_done": False, "copyright": "kanninkan", "segments": [segment]}
+    )
     assert r.status_code == 422 and error in r.text, r.text
     assert len(sql("SELECT id FROM segment WHERE video = 1")) == 2  # nothing changed
 
 
+def test_copyright_and_url_edited(admin):
+    """Kept segments, a new copyright and URL; a blank URL removes it; an unknown copyright or a
+    bad URL changes nothing."""
+    segments = [
+        {"id": i, "begin_s": b, "end_s": b + 15, "technique": KOKU, "performer": "hatsumi"}
+        for i, b in ((1, 12), (2, 40))
+    ]
+    body = {"all_segments_done": True, "copyright": "none", "url": "https://vimeo.com/7", "segments": segments}
+    r = admin.put("/api/videos/1/annotations", json=body)
+    assert r.status_code == 200, r.text
+    assert (r.json()["copyright"], r.json()["url"]) == ("none", "https://vimeo.com/7")
+    assert sql("SELECT copyright, url, all_segments_done FROM video WHERE id = 1") == [
+        ("none", "https://vimeo.com/7", 1)
+    ]
+    assert admin.put("/api/videos/1/annotations", json={**body, "url": " "}).json()["url"] is None
+    for change, code in (({"copyright": "nope"}, "copyright.unknown"), ({"url": "ftp://x"}, "validation.pattern")):
+        r = admin.put("/api/videos/1/annotations", json={**body, **change})
+        assert (r.status_code, r.json()["code"]) == (422, code)
+    r = admin.put("/api/videos/1/annotations", json={"all_segments_done": True, "segments": segments})
+    assert r.json()["code"] == "validation.missing"
+    assert sql("SELECT copyright, url FROM video WHERE id = 1") == [("none", None)]
+
+
 def test_same_segment_twice(admin):
     seg = {"id": 1, "begin_s": 1, "end_s": 2, "technique": KOKU, "performer": "hatsumi"}
-    r = admin.put("/api/videos/1/annotations", json={"all_segments_done": False, "segments": [seg, seg]})
+    r = admin.put(
+        "/api/videos/1/annotations", json={"all_segments_done": False, "copyright": "kanninkan", "segments": [seg, seg]}
+    )
     assert r.status_code == 422
 
 
@@ -268,7 +309,9 @@ def test_another_videos_segment_refused(admin):
     add_video(2)
     sql("INSERT INTO segment (video, technique, begin_s, end_s, performer) VALUES (2, ?, 1, 2, 'hatsumi')", KOKU)
     seg = {"id": 3, "begin_s": 1, "end_s": 2, "technique": KOKU, "performer": "hatsumi"}
-    r = admin.put("/api/videos/1/annotations", json={"all_segments_done": False, "segments": [seg]})
+    r = admin.put(
+        "/api/videos/1/annotations", json={"all_segments_done": False, "copyright": "kanninkan", "segments": [seg]}
+    )
     assert r.status_code == 422
 
 
@@ -292,6 +335,7 @@ def test_real_thumbnails_and_video(admin, tmp_path, monkeypatch):
     sql("UPDATE video SET duration_s = 20.05")
     body = {
         "all_segments_done": False,
+        "copyright": "kanninkan",
         "segments": [{"begin_s": 4, "end_s": 10, "technique": KOKU, "performer": "hatsumi"}],
     }
     assert admin.put("/api/videos/1/annotations", json=body).status_code == 200

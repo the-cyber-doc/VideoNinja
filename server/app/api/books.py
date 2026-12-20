@@ -19,7 +19,8 @@ from .. import queries
 from ..core import clock, db
 from ..core.errors import ApiError
 from ..core.validation import RULES, field
-from ..domain import audit, search, segments
+from ..domain import audit, copyrights, search, segments
+from ..domain.copyrights import CopyrightId
 from ..domain.references import Reference
 from ..domain.segments import TagIn
 from ..queries.users import User
@@ -44,6 +45,7 @@ class BookIn(BaseModel):
     pages: int | None = Field(default=None, ge=1, le=100_000)  # as the browser counted them
     reference: Reference
     tags: list[TagIn] = Field(default=[], max_length=50)
+    copyright: CopyrightId  # a "copyright" row's id: required
 
 
 class BookSubmittedOut(BaseModel):
@@ -62,11 +64,13 @@ class BookOut(BaseModel):
     has_thumbnail: bool
     has_text: bool  # its pages' text was sent (the search finds it); False: the viewer sends it
     tags: list[TagIn]
+    copyright: str | None  # a "copyright" row's id (None: never stored since database version 7)
 
 
 class BookEditIn(BaseModel):
     reference: Reference
     tags: list[TagIn] = Field(default=[], max_length=50)
+    copyright: CopyrightId
 
 
 class BookTextIn(BaseModel):
@@ -123,9 +127,11 @@ def submit_book(
 ) -> BookSubmittedOut:
     """Queue a finished PDF upload (and its thumbnail's) for the encoder, with its reference and tags."""
     segments.check(con, body.tags, [])  # at once (and again inside the write: tags can change meanwhile)
+    copyrights.check(con, body.copyright)
     wait_finished(con, [body.upload, *([body.thumbnail_upload] if body.thumbnail_upload else [])])
     with db.write(con):
         segments.check(con, body.tags, [])
+        copyrights.check(con, body.copyright)
         upload = own_finished(con, me, body.upload, "book")
         if body.thumbnail_upload:
             own_finished(con, me, body.thumbnail_upload, "image")
@@ -141,6 +147,7 @@ def submit_book(
             clock.at(0, zone),
             body.upload,
             body.thumbnail_upload,
+            body.copyright,
         )
         for tag in body.tags:
             queries.books.insert_book_tag(con, book_id, tag.id, tag.value)
@@ -173,13 +180,15 @@ def get_book(book_id: int, _: User = Depends(manager), con: sqlite3.Connection =
 def edit_book(
     book_id: int, body: BookEditIn, _: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)
 ) -> BookOut:
-    """A book's reference and tags, by any book manager (the library is shared)."""
+    """A book's copyright, reference and tags, by any book manager (the library is shared)."""
     segments.check(con, body.tags, [])
+    copyrights.check(con, body.copyright)
     with db.write(con):
         segments.check(con, body.tags, [])
+        copyrights.check(con, body.copyright)
         if queries.books.book(con, book_id) is None:
             raise ApiError("book.unknown")
-        queries.books.set_reference(con, book_id, body.reference.to_json())
+        queries.books.set_reference(con, book_id, body.reference.to_json(), body.copyright)
         queries.books.clear_book_tags(con, book_id)
         for tag in body.tags:
             queries.books.insert_book_tag(con, book_id, tag.id, tag.value)

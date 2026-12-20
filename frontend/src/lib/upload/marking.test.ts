@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { Annotation } from './draft.svelte';
 import { addSegment, beginHere, endHere, keyAction, moveSegment, nextKey } from './marking';
 
-const annotation = (): Annotation => ({ mode: null, allSegmentsDone: false, segments: [], tags: [] });
+const annotation = (): Annotation => ({
+	mode: null,
+	allSegmentsDone: false,
+	segments: [],
+	tags: [],
+	copyright: null,
+	url: ''
+});
 const none = { selected: null, marker: null };
 const keys = { ctrlKey: false, metaKey: false, altKey: false };
 

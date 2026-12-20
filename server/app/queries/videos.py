@@ -26,12 +26,14 @@ def insert_video(
     user_id: int,
     now: str,
     tus_id: str,
+    copyright: str,
+    url: str | None,
 ) -> int:
     return inserted(
         con.execute(
             'INSERT INTO "video" ("original_sha256", "original_filename", "all_segments_done", "uploaded_by",'
-            ' "uploaded_at", "upload") VALUES (?, ?, ?, ?, ?, ?)',
-            (original_sha256, original_filename, all_segments_done, user_id, now, tus_id),
+            ' "uploaded_at", "upload", "copyright", "url") VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            (original_sha256, original_filename, all_segments_done, user_id, now, tus_id, copyright, url),
         )
     )
 
@@ -68,7 +70,7 @@ def published_videos(con: sqlite3.Connection) -> list[sqlite3.Row]:
     the uploader's display name (name, else username); None if unknown or deleted."""
     return con.execute(
         'SELECT v."id", v."original_filename", v."uploaded_at", v."duration_s", v."all_segments_done",'
-        ' COALESCE(u."name", u."username") AS "uploaded_by",'
+        ' v."copyright", v."url", COALESCE(u."name", u."username") AS "uploaded_by",'
         ' (SELECT count(*) FROM "segment" s WHERE s."video" = v."id") AS "segment_count"'
         ' FROM "video" v LEFT JOIN "user" u ON u."id" = v."uploaded_by" AND u."id" <> ?'
         " WHERE v.\"status\" = 'published'"
@@ -91,7 +93,7 @@ def published_video(con: sqlite3.Connection, video_id: int) -> sqlite3.Row | Non
     return one(
         con.execute(
             'SELECT v."id", v."sha256sum", v."thumbnail", v."duration_s", v."all_segments_done",'
-            ' v."original_filename", COALESCE(u."name", u."username") AS "uploaded_by"'
+            ' v."original_filename", v."copyright", v."url", COALESCE(u."name", u."username") AS "uploaded_by"'
             ' FROM "video" v LEFT JOIN "user" u ON u."id" = v."uploaded_by" AND u."id" <> ?'
             ' WHERE v."id" = ? AND v."status" = \'published\'',
             (DELETED_USER_ID, video_id),
@@ -109,8 +111,12 @@ def clear_video_tags(con: sqlite3.Connection, video_id: int) -> None:
     con.execute('DELETE FROM "video_has_tags" WHERE "video" = ?', (video_id,))
 
 
-def set_all_segments_done(con: sqlite3.Connection, video_id: int, done: bool) -> None:
-    con.execute('UPDATE "video" SET "all_segments_done" = ? WHERE "id" = ?', (done, video_id))
+def set_details(con: sqlite3.Connection, video_id: int, done: bool, copyright: str, url: str | None) -> None:
+    """What the Videos page edits besides segments and tags: "all segments done", copyright, URL."""
+    con.execute(
+        'UPDATE "video" SET "all_segments_done" = ?, "copyright" = ?, "url" = ? WHERE "id" = ?',
+        (done, copyright, url, video_id),
+    )
 
 
 def retry_video(con: sqlite3.Connection, video_id: int) -> bool:

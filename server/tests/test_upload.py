@@ -156,6 +156,7 @@ def submit(client, tus_id, segments=(SEGMENT,), **extra):
     body = {
         "original_filename": "kata.mov",
         "all_segments_done": True,
+        "copyright": "kanninkan",
         "segments": list(segments),
         "tags": [{"id": "note", "value": "first try"}],
         **extra,
@@ -423,6 +424,57 @@ def test_submit_checks(admin):
     assert submit(admin, tus_id).status_code == 409  # already submitted
 
 
+def test_submit_needs_a_known_copyright(admin):
+    tus_id = uploaded(admin)
+    body = {"original_filename": "kata.mov", "all_segments_done": False}
+    r = admin.post(f"/api/uploads/{tus_id}/submit", json=body)
+    assert (r.status_code, r.json()["code"]) == (422, "validation.missing")
+    r = submit(admin, tus_id, copyright="mine")
+    assert (r.status_code, r.json()["code"], r.json()["params"]) == (422, "copyright.unknown", {"copyright": "mine"})
+    assert submit(admin, tus_id, copyright="Kanninkan").json()["code"] == "validation.pattern"
+    assert connect().execute("SELECT count(*) FROM video").fetchone() == (0,)
+
+
+def test_copyright_checked_again_in_the_write(admin, monkeypatch):
+    """Checked before waiting for the upload, and again inside the write."""
+    tus_id = uploaded(admin)
+    answers = iter([True, False])
+    monkeypatch.setattr("app.queries.copyrights.known", lambda con, copyright_id: next(answers))
+    assert submit(admin, tus_id).json()["code"] == "copyright.unknown"
+
+
+@pytest.mark.parametrize(
+    ("url", "stored"),
+    [
+        (None, None),
+        ("", None),
+        ("   ", None),
+        ("https://www.youtube.com/watch?v=kata", "https://www.youtube.com/watch?v=kata"),
+        ("http://onmitsukage.com/a", "http://onmitsukage.com/a"),
+    ],
+)
+def test_copyright_and_url_stored(admin, url, stored):
+    assert submit(admin, uploaded(admin), copyright="standard", url=url).status_code == 201
+    assert connect().execute("SELECT copyright, url FROM video").fetchone() == ("standard", stored)
+
+
+@pytest.mark.parametrize(
+    ("url", "code"),
+    [
+        ("youtube.com/watch", "validation.pattern"),
+        ("ftp://example.com/kata", "validation.pattern"),
+        ("javascript:alert(1)", "validation.pattern"),
+        ("https://", "validation.pattern"),
+        ("http:///kata", "validation.url"),
+        ("http://[::1/kata", "validation.url"),
+        ("https://example.com/" + "a" * 2048, "validation.too_long"),
+    ],
+)
+def test_url_refused(admin, url, code):
+    r = submit(admin, uploaded(admin), url=url)
+    assert (r.status_code, r.json()["code"]) == (422, code)
+
+
 def test_submit_only_own_upload(client, admin):
     tus_id = uploaded(admin)
     secret = register(create(admin, username="hana", role="uploader"))
@@ -432,7 +484,7 @@ def test_submit_only_own_upload(client, admin):
 
 def test_upload_date_in_the_browser_timezone(admin):
     tus_id = uploaded(admin)
-    body = {"original_filename": "kata.mov", "all_segments_done": False}
+    body = {"original_filename": "kata.mov", "all_segments_done": False, "copyright": "kanninkan"}
     r = admin.post(f"/api/uploads/{tus_id}/submit", json=body, headers={"Time-Zone": "America/Sao_Paulo"})
     assert r.status_code == 201
     (mine,) = admin.get("/api/uploads/mine").json()

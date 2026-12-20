@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CATALOG as FULL, KETO, KOKU } from '../catalog';
 import { fulfillClip } from '../clip';
+import { checkTip, copyrightSelect, COPYRIGHTS, expectCopyrightChoices, routeCopyrights } from '../copyrights';
 import type { Tag } from '../../src/lib/api/types';
 
 // The editor's video. Not the hidden one that measures the frame duration for a moment (aria-hidden).
@@ -18,6 +19,8 @@ const video = (id: number, segment_count: number, all_segments_done: boolean, du
 	all_segments_done,
 	segment_count,
 	uploaded_by: 'Hana' as string | null,
+	copyright: 'kanninkan' as string | null,
+	url: null as string | null,
 	tags: [] as { id: string; value: string | null }[]
 });
 const VIDEOS = [
@@ -36,6 +39,8 @@ async function setup(page: Page, access = MANAGER) {
 	const sent: { method: string; path: string; body?: unknown }[] = [];
 	let annotations = {
 		all_segments_done: false,
+		copyright: 'kanninkan',
+		url: 'https://vimeo.com/7' as string | null,
 		original_filename: 'kata-1.mp4',
 		uploaded_by: 'Hana',
 		tags: [],
@@ -61,6 +66,7 @@ async function setup(page: Page, access = MANAGER) {
 	});
 	await page.route('/api/performers', (r) => r.fulfill({ json: [{ id: 'hatsumi', name: 'Hatsumi' }] }));
 	await page.route('/api/tags', (r) => r.fulfill({ json: [] }));
+	await routeCopyrights(page);
 	await page.route('/media/video/*/thumbnail', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
 	await page.route('/media/video/1', fulfillClip); // the 4 s test clip
 	return sent;
@@ -281,6 +287,8 @@ test('annotate a published video: its segments loaded, Proceed saves them, nothi
 	const put = sent.find((s) => s.method === 'PUT')!;
 	expect(put.path).toBe('/api/videos/1/annotations');
 	expect(put.body).toEqual({
+		copyright: 'kanninkan', // kept as loaded
+		url: 'https://vimeo.com/7',
 		all_segments_done: true,
 		tags: [],
 		segments: [{ id: 11, begin_s: 1, end_s: 2, technique: KETO, performer: 'hatsumi', tags: [] }]
@@ -293,7 +301,15 @@ test('a video without segments, annotated the first time: "all segments done" ca
 	await page.route('/api/videos/2/annotations', (r) => {
 		if (r.request().method() === 'PUT') return r.fulfill({ json: r.request().postDataJSON() });
 		return r.fulfill({
-			json: { all_segments_done: false, original_filename: 'kata-2.mp4', uploaded_by: 'Hana', tags: [], segments: [] }
+			json: {
+				all_segments_done: false,
+				copyright: 'none',
+				url: null,
+				original_filename: 'kata-2.mp4',
+				uploaded_by: 'Hana',
+				tags: [],
+				segments: []
+			}
 		});
 	});
 	await page.route('/media/video/2', fulfillClip);
@@ -330,6 +346,8 @@ test('a video without segments, annotated the first time: "all segments done" ca
 	const put = sent.find((s) => s.method === 'PUT')!;
 	expect(put.path).toBe('/api/videos/2/annotations');
 	expect(put.body).toMatchObject({
+		copyright: 'none',
+		url: null,
 		all_segments_done: true,
 		segments: [{ technique: KOKU, performer: 'hatsumi', tags: [] }]
 	});
@@ -500,11 +518,12 @@ const FILTERED = [
 		...video(2, 0, false, 200),
 		uploaded_by: 'Akira',
 		uploaded_at: '2027-01-12T09:00:00+01:00',
+		copyright: 'none',
 		tags: [{ id: 'location', value: 'dojo' }]
 	},
 	{ ...video(3, 0, false, null), uploaded_by: null, uploaded_at: '2027-01-14T09:00:00+01:00' },
 	{ ...video(4, 0, false, 90), uploaded_at: '2027-01-16T09:00:00+01:00', tags: [{ id: 'year', value: '2024' }] },
-	{ ...video(5, 3, true, 600), uploaded_by: 'Akira', uploaded_at: '2027-01-18T09:00:00+01:00' }
+	{ ...video(5, 3, true, 600), uploaded_by: 'Akira', uploaded_at: '2027-01-18T09:00:00+01:00', copyright: 'standard' }
 ];
 const FILTER_TAGS: Tag[] = [
 	{
@@ -540,9 +559,19 @@ test('filter and sort: a pane with what the videos offer, applied in each sectio
 		'Duration',
 		'Uploaded on',
 		'Uploaded by',
+		'Copyright',
 		'Location',
 		'Year'
 	]);
+	// The copyrights used, in their order (Kacem Zoughari: no video).
+	const copyrights = pane.getByRole('group', { name: 'Copyright' });
+	await expect(copyrights.locator('label')).toHaveText(['No copyright', 'Kanninkan', 'Standard']);
+	await copyrights.getByLabel('Standard').check();
+	await expect(pane.getByRole('status')).toHaveText('1 of 5 video(s) shown');
+	await copyrights.getByLabel('No copyright').check();
+	await expect(pane.getByRole('status')).toHaveText('2 of 5 video(s) shown');
+	await pane.getByRole('button', { name: 'Reset' }).click();
+	await expect(pane.getByRole('status')).toHaveText('5 of 5 video(s) shown');
 	await expect(pane.getByRole('group', { name: 'Uploaded by' }).getByRole('checkbox')).toHaveCount(3);
 	await expect(pane.getByLabel('a deleted user')).toBeVisible(); // the unknown uploader
 	await expect(pane.getByRole('group', { name: 'Location' }).getByRole('checkbox')).toHaveCount(2); // Park: unused
@@ -616,6 +645,42 @@ test('filter: nothing matching says so', async ({ page }) => {
 		'0 video(s)'
 	]);
 });
+
+for (const [device, use] of [
+	['on a computer', { viewport: { width: 1280, height: 800 } }],
+	['on a phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]
+] as const) {
+	test.describe(`a published video's details ${device}`, () => {
+		test.use(use);
+
+		test('its copyright and URL shown, changed, saved; the tips explain them', async ({ page }) => {
+			const sent = await setup(page);
+			await page.goto('/videos/1');
+			const details = page.getByRole('region', { name: 'Video details' });
+			const select = copyrightSelect(details);
+			await expect(select).toHaveValue('kanninkan');
+			await expectCopyrightChoices(select);
+			const url = details.getByLabel('URL', { exact: true });
+			await expect(url).toHaveValue('https://vimeo.com/7');
+			await checkTip(
+				page,
+				details,
+				'Copyright',
+				COPYRIGHTS.en.map((c) => c.description)
+			);
+			await checkTip(page, details, 'URL', ['YouTube, Vimeo or Onmitsukage']);
+
+			await select.selectOption({ label: 'Standard' });
+			await url.fill('vimeo');
+			await expect(page.getByRole('button', { name: 'Proceed' })).toBeDisabled();
+			await url.fill('');
+			await page.getByRole('button', { name: 'Proceed' }).click();
+			await expect(page).toHaveURL('/videos?saved');
+			const put = sent.find((s) => s.method === 'PUT')!;
+			expect(put.body).toMatchObject({ copyright: 'standard', url: null });
+		});
+	});
+}
 
 test('in French', async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem('lang', 'fr'));

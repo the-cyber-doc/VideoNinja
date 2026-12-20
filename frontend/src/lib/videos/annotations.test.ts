@@ -37,6 +37,8 @@ describe('sections', () => {
 describe('annotations <-> the panel', () => {
 	const saved: AnnotationsOut = {
 		all_segments_done: false,
+		copyright: 'kanninkan',
+		url: 'https://vimeo.com/1',
 		original_filename: 'kata.mov',
 		uploaded_by: 'Hana',
 		tags: [
@@ -61,6 +63,8 @@ describe('annotations <-> the panel', () => {
 			mode: null,
 			allSegmentsDone: false,
 			tags: [{ id: 'note' }, { id: 'place', value: 'dojo' }],
+			copyright: 'kanninkan',
+			url: 'https://vimeo.com/1',
 			segments: [
 				{
 					key: 1,
@@ -96,7 +100,10 @@ describe('annotations <-> the panel', () => {
 			end: 40.2
 		});
 		annotation.allSegmentsDone = true;
+		annotation.url = '';
 		expect(toAnnotations(annotation)).toEqual({
+			copyright: 'kanninkan',
+			url: null,
 			all_segments_done: true,
 			tags: [{ id: 'note' }, { id: 'place', value: 'dojo' }],
 			segments: [
@@ -110,9 +117,8 @@ describe('annotations <-> the panel', () => {
 		expect(
 			toAnnotations({ ...toAnnotation(saved, catalog), mode: 'later', allSegmentsDone: true }).all_segments_done
 		).toBe(false);
-		expect(toAnnotations({ mode: 'none', allSegmentsDone: false, segments: [], tags: [] }).all_segments_done).toBe(
-			true
-		);
+		const none = { mode: 'none' as const, allSegmentsDone: false, segments: [], tags: [], copyright: 'none', url: '' };
+		expect(toAnnotations(none).all_segments_done).toBe(true);
 	});
 });
 
@@ -123,6 +129,7 @@ describe('a technique no longer in the catalogue', () => {
 			tags: [],
 			segments: [{ id: null, begin_s: 1, end_s: 2, technique: 'gone.x', performer: 'p', tags: [], created_by: null }]
 		} as unknown as AnnotationsOut;
+		expect(toAnnotation(saved, catalog)).toMatchObject({ copyright: null, url: '' }); // none stored
 		expect(toAnnotation(saved, catalog).segments[0]).toMatchObject({
 			id: undefined,
 			school: '',

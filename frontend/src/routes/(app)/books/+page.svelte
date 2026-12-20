@@ -33,7 +33,7 @@
 	let filter = $state(loadFilter());
 	let paneOpen = $state(false);
 	$effect(() => saveFilter($state.snapshot(filter)));
-	const options = $derived(filterOptions(data.books, data.tags));
+	const options = $derived(filterOptions(data.books, data.tags, data.copyrights));
 	const applied = $derived(effective(filter, options));
 	const active = $derived(activeCount(applied));
 	const kept = $derived(

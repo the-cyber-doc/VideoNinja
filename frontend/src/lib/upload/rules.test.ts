@@ -4,9 +4,12 @@ import {
 	allSegmentsDone,
 	canProceed,
 	checkboxLocked,
+	detailsProblem,
 	refusal,
 	segmentProblems,
+	sentDetails,
 	submitBody,
+	urlProblem,
 	wholeSeconds
 } from './rules';
 
@@ -32,6 +35,8 @@ const draft = (over: Partial<Draft> = {}): Draft => ({
 	allSegmentsDone: false,
 	segments: [],
 	tags: [],
+	copyright: 'kanninkan',
+	url: '',
 	...over
 });
 
@@ -81,10 +86,38 @@ describe('proceed', () => {
 	});
 });
 
+describe('video details', () => {
+	it.each([
+		['', false],
+		['   ', false],
+		['https://www.youtube.com/watch?v=kata', false],
+		[' http://onmitsukage.com/a ', false],
+		['youtube.com/watch', true],
+		['ftp://example.com', true],
+		['javascript:alert(1)', true],
+		['https://', true],
+		['http:///kata', true],
+		['http://[::1/kata', true],
+		['https://example.com/' + 'a'.repeat(2048), true]
+	])('URL %s refused: %s', (url, refused) => expect(urlProblem(url)).toBe(refused));
+
+	it('a copyright first, then a valid URL', () => {
+		expect(detailsProblem({ copyright: null, url: 'nope' })).toBe('copyright');
+		expect(detailsProblem({ copyright: 'none', url: 'nope' })).toBe('url');
+		expect(detailsProblem({ copyright: 'none', url: '' })).toBe('');
+		expect(sentDetails({ copyright: null, url: ' ' })).toEqual({ copyright: '', url: null }); // never sent so
+	});
+});
+
 describe('submit body', () => {
 	it('rounds the times and applies the mode', () => {
 		const body = submitBody(draft({ mode: 'later', allSegmentsDone: true, segments: [segment()] }));
 		expect(body.all_segments_done).toBe(false);
+		expect([body.copyright, body.url]).toEqual(['kanninkan', null]);
+		expect(submitBody(draft({ copyright: 'standard', url: ' https://vimeo.com/1 ' }))).toMatchObject({
+			copyright: 'standard',
+			url: 'https://vimeo.com/1'
+		});
 		expect(body.segments).toEqual([
 			{ begin_s: 12, end_s: 27, technique: 'gyokko.taijutsu.jo_ryaku.koku', performer: 'hatsumi', tags: [] }
 		]);

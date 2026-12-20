@@ -24,12 +24,13 @@ def insert_book(
     now: str,
     tus_id: str,
     thumbnail_tus_id: str | None,
+    copyright: str,
 ) -> int:
     return inserted(
         con.execute(
             'INSERT INTO "book" ("sha256sum", "original_filename", "pages", "reference", "uploaded_by",'
-            ' "uploaded_at", "upload", "thumbnail_upload") VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            (sha256, original_filename, pages, reference, user_id, now, tus_id, thumbnail_tus_id),
+            ' "uploaded_at", "upload", "thumbnail_upload", "copyright") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            (sha256, original_filename, pages, reference, user_id, now, tus_id, thumbnail_tus_id, copyright),
         )
     )
 
@@ -54,7 +55,7 @@ def books(con: sqlite3.Connection) -> list[sqlite3.Row]:
     return con.execute(
         'SELECT b."id", b."original_filename", b."status", b."error", b."pages", b."reference",'
         ' b."uploaded_at", b."thumbnail" IS NOT NULL AS "has_thumbnail", b."text_pages" IS NOT NULL AS "has_text",'
-        ' COALESCE(u."name", u."username") AS "uploaded_by"'
+        ' b."copyright", COALESCE(u."name", u."username") AS "uploaded_by"'
         ' FROM "book" b LEFT JOIN "user" u ON u."id" = b."uploaded_by" AND u."id" <> ?'
         ' ORDER BY datetime(b."uploaded_at") DESC, b."id" DESC',
         (DELETED_USER_ID,),
@@ -118,8 +119,8 @@ def fail_book(con: sqlite3.Connection, book_id: int, error: str) -> None:
     )
 
 
-def set_reference(con: sqlite3.Connection, book_id: int, reference: str) -> None:
-    con.execute('UPDATE "book" SET "reference" = ? WHERE "id" = ?', (reference, book_id))
+def set_reference(con: sqlite3.Connection, book_id: int, reference: str, copyright: str) -> None:
+    con.execute('UPDATE "book" SET "reference" = ?, "copyright" = ? WHERE "id" = ?', (reference, copyright, book_id))
 
 
 def clear_book_tags(con: sqlite3.Connection, book_id: int) -> None:
@@ -165,7 +166,7 @@ def listed_book(con: sqlite3.Connection, book_id: int) -> sqlite3.Row | None:
         con.execute(
             'SELECT b."id", b."original_filename", b."status", b."error", b."pages", b."reference",'
             ' b."uploaded_at", b."thumbnail" IS NOT NULL AS "has_thumbnail", b."text_pages" IS NOT NULL AS "has_text",'
-            ' COALESCE(u."name", u."username") AS "uploaded_by"'
+            ' b."copyright", COALESCE(u."name", u."username") AS "uploaded_by"'
             ' FROM "book" b LEFT JOIN "user" u ON u."id" = b."uploaded_by" AND u."id" <> ? WHERE b."id" = ?',
             (DELETED_USER_ID, book_id),
         )

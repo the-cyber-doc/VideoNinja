@@ -9,6 +9,7 @@
 	import { BookPage } from '#lib/books/book.svelte.js';
 	import Citation from '#lib/books/Citation.svelte';
 	import ReferenceForm from '#lib/books/ReferenceForm.svelte';
+	import CopyrightSelect from '#lib/CopyrightSelect.svelte';
 	import Viewer from '#lib/books/Viewer.svelte';
 	import { catalogHref, loadCatalog, pathOf, type Catalog } from '#lib/catalog.svelte.js';
 	import type { Words } from '#lib/books/annotated.js';
@@ -89,12 +90,13 @@
 
 		{#if page.editing}
 			<section class="card edit">
+				<CopyrightSelect copyrights={data.copyrights} bind:value={page.copyright} disabled={page.saving} />
 				<ReferenceForm bind:draft={page.draft} disabled={page.saving} />
 				<TagInput available={data.tags} bind:value={page.tags} label={t('books.upload.tags')} />
 				<div class="buttons">
 					<button
 						type="button"
-						disabled={page.saving || Object.keys(page.problems).length > 0}
+						disabled={page.saving || !page.copyright || Object.keys(page.problems).length > 0}
 						onclick={() => page.save()}>{t('books.edit.save')}</button
 					>
 					<button type="button" class="secondary" onclick={() => (page.editing = false)}

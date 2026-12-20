@@ -41,6 +41,7 @@ function fakes(over: Partial<BatchDeps> = {}, auto: ((c: UploadCallbacks) => voi
 describe('the mass import', () => {
 	it('adds files over several picks, each one once, and refuses at once what the server would', () => {
 		const batch = new BatchImport(LIMITS, false, fakes().deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file('a.mp4'), file('b.mkv')]);
 		batch.add([file('a.mp4'), file('c.mp4'), file('notes.txt'), file('big.mp4', 2000)]);
 		batch.add([file('a.mp4', 10, 2)]); // another file with the same name
@@ -59,6 +60,7 @@ describe('the mass import', () => {
 
 	it('takes any file when the limits are not known', () => {
 		const batch = new BatchImport(null, false, fakes().deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file('notes.txt')]);
 		expect(batch.items[0].status).toBe('waiting');
 	});
@@ -66,6 +68,7 @@ describe('the mass import', () => {
 	it('uploads and queues each file in turn, with the same tags and no segments', async () => {
 		const { deps, state } = fakes();
 		const batch = new BatchImport(LIMITS, false, deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file('a.mp4'), file('b.mp4')]);
 		batch.tags = [{ id: 'year', value: '2024' }, { id: 'rain' }];
 		await batch.process();
@@ -77,7 +80,8 @@ describe('the mass import', () => {
 			original_filename: name,
 			all_segments_done: false,
 			segments: [],
-			tags: [{ id: 'year', value: '2024' }, { id: 'rain' }]
+			tags: [{ id: 'year', value: '2024' }, { id: 'rain' }],
+			copyright: 'kanninkan'
 		});
 		expect(deps.submit).toHaveBeenNthCalledWith(1, 't', body('a.mp4'));
 		expect(deps.submit).toHaveBeenNthCalledWith(2, 't', body('b.mp4'));
@@ -86,12 +90,24 @@ describe('the mass import', () => {
 		expect([batch.pending, batch.finished]).toEqual([0, 2]);
 	});
 
+	it('nothing is sent before a copyright is chosen', async () => {
+		const uploadsAvailable = vi.fn(async () => true);
+		const { deps } = fakes({ uploadsAvailable });
+		const batch = new BatchImport(LIMITS, false, deps);
+		batch.add([file('a.mp4')]);
+		await batch.process();
+		expect(uploadsAvailable).not.toHaveBeenCalled();
+		expect(deps.submit).not.toHaveBeenCalled();
+		expect([batch.items[0].status, batch.running]).toEqual(['waiting', false]);
+	});
+
 	it('skips a video the server has already, and one sent meanwhile', async () => {
 		const submit = vi.fn(async () => {
 			throw new ApiError(409, 'video.exists');
 		});
 		const { deps, state } = fakes({ videoExists: async (sha) => sha === 'sha-a.mp4', submit });
 		const batch = new BatchImport(LIMITS, false, deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file('a.mp4'), file('b.mp4')]);
 		await batch.process();
 		expect(batch.items.map((i) => [i.status, i.error])).toEqual([
@@ -108,6 +124,7 @@ describe('the mass import', () => {
 		const submit = deps.submit as ReturnType<typeof vi.fn>;
 		submit.mockRejectedValueOnce(new ApiError(422, 'tag.unknown', { tag: 'x' })); // the second's submit
 		const batch = new BatchImport(LIMITS, false, deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file('a.mp4'), file('b.mp4')]);
 		await batch.process();
 		expect(batch.items.map((i) => i.status)).toEqual(['failed', 'failed']);
@@ -128,6 +145,7 @@ describe('the mass import', () => {
 	it('forgets an upload the server forgot (404, 410), and says when tusd retries', async () => {
 		const { deps, state } = fakes({}, null);
 		const batch = new BatchImport(LIMITS, false, deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file('a.mp4')]);
 		const run = batch.process();
 		await tick();
@@ -148,6 +166,7 @@ describe('the mass import', () => {
 	it('refuses to start while the server cannot receive uploads', async () => {
 		const { deps, state } = fakes({ uploadsAvailable: async () => false });
 		const batch = new BatchImport(LIMITS, false, deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file()]);
 		await batch.process();
 		expect(batch.error).toMatch(/not possible right now/);
@@ -161,6 +180,7 @@ describe('the mass import', () => {
 	it('starts once, and takes the files added while it runs', async () => {
 		const { deps, state } = fakes({}, null);
 		const batch = new BatchImport(LIMITS, true, deps);
+		batch.copyright = 'kanninkan';
 		expect(batch.unavailable).toBe(true);
 		batch.add([file('a.mp4')]);
 		const run = batch.process();
@@ -179,6 +199,7 @@ describe('the mass import', () => {
 	it('stops: the upload aborted but kept, the file waiting again, the others not started', async () => {
 		const { deps, state } = fakes({}, null);
 		const batch = new BatchImport(LIMITS, false, deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file('a.mp4'), file('b.mp4')]);
 		const run = batch.process();
 		await tick();
@@ -197,6 +218,7 @@ describe('the mass import', () => {
 		const sha256File = (_f: File, _p: (f: number) => void, signal: AbortSignal) =>
 			new Promise<string>((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
 		const batch = new BatchImport(LIMITS, false, fakes({ sha256File }).deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file()]);
 		const run = batch.process();
 		await tick();
@@ -211,6 +233,7 @@ describe('the mass import', () => {
 		let stop = () => {};
 		const { deps, state } = fakes({ videoExists: async () => (stop(), false) });
 		const batch = new BatchImport(LIMITS, false, deps);
+		batch.copyright = 'kanninkan';
 		stop = () => batch.stop();
 		batch.add([file()]);
 		await batch.process();
@@ -220,6 +243,7 @@ describe('the mass import', () => {
 	it('removes a file, never the one being sent, and the finished ones', async () => {
 		const { deps, state } = fakes({ videoExists: async (sha) => sha === 'sha-dup.mp4' }, null);
 		const batch = new BatchImport(LIMITS, false, deps);
+		batch.copyright = 'kanninkan';
 		batch.add([file('a.mp4'), file('b.mp4'), file('dup.mp4'), file('notes.txt')]);
 		const [a, b] = batch.items.map((i) => i.key);
 		const run = batch.process();

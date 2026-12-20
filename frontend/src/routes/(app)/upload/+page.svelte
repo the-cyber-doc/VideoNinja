@@ -123,6 +123,7 @@
 				catalog={c}
 				performers={data.performers}
 				tags={data.tags}
+				copyrights={data.copyrights}
 				busy={flow.busy}
 				blocker={flow.unavailable ? t('upload.reason.unavailable') : ''}
 				onaddperformer={newPerformer}
@@ -143,6 +144,7 @@
 
 	<BatchImport
 		tags={data.tags}
+		copyrights={data.copyrights}
 		limits={data.limits}
 		unavailable={!data.available}
 		onsubmitted={() => batchSubmitted++}
@@ -151,7 +153,7 @@
 	<MyUploads refresh={flow.submitted + batchSubmitted} />
 
 	{#if hasAccess('book_mgmt')}
-		<BookUploadForm tags={data.tags} maxBytes={data.limits?.book_max_bytes ?? null} />
+		<BookUploadForm tags={data.tags} copyrights={data.copyrights} maxBytes={data.limits?.book_max_bytes ?? null} />
 	{/if}
 </div>
 

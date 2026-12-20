@@ -44,6 +44,8 @@ export type Performer = Schemas['Performer'];
 export type Tag = Schemas['Tag'];
 /** A tag set on a video or segment: a fixed value's ID, or the text as typed. */
 export type TagIn = Schemas['TagIn'];
+/** A copyright a video or a book falls under, named and explained (in the request's language). */
+export type Copyright = Schemas['Copyright'];
 export type SegmentIn = Schemas['SegmentIn'];
 export type Submit = Schemas['SubmitIn'];
 export type UploadStatus = Schemas['UploadStatus'];

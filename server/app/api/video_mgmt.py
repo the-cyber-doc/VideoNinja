@@ -19,7 +19,8 @@ from pydantic import BaseModel, Field
 from .. import queries
 from ..core import db
 from ..core.errors import ApiError
-from ..domain import audit, segments
+from ..domain import audit, copyrights, segments
+from ..domain.copyrights import CopyrightId, SourceUrl
 from ..domain.segments import AnnotatedSegment, TagIn
 from ..queries.users import User
 from .deps import rebuild_after_write, require_access
@@ -37,6 +38,8 @@ class VideoOut(BaseModel):
     segment_count: int
     uploaded_by: str | None  # the uploader's display name (never an ID); None: unknown
     tags: list[TagIn]  # the video's own (not its segments')
+    copyright: str | None  # a "copyright" row's id (None: never stored since database version 7)
+    url: str | None  # its source
 
 
 class _AnnotationsBase(BaseModel):
@@ -46,6 +49,8 @@ class _AnnotationsBase(BaseModel):
 
 class Annotations(_AnnotationsBase):
     segments: list[AnnotatedSegment] = Field(default=[], max_length=500)
+    copyright: CopyrightId
+    url: SourceUrl = None
 
 
 # Read only: who did what, by display name (never user IDs). None: user unknown.
@@ -56,6 +61,8 @@ class SegmentOut(AnnotatedSegment):
 
 
 class AnnotationsOut(_AnnotationsBase):
+    copyright: str | None
+    url: str | None
     original_filename: str
     uploaded_by: str | None
     segments: list[SegmentOut]
@@ -95,6 +102,8 @@ def get_annotations(
             all_segments_done=video["all_segments_done"],
             original_filename=video["original_filename"],
             uploaded_by=video["uploaded_by"],
+            copyright=video["copyright"],
+            url=video["url"],
             tags=_tags(queries.videos.video_tags(con, video_id)),
             segments=[
                 SegmentOut(**dict(s), tags=_tags(segment_tags.get(s["id"], [])))
@@ -116,6 +125,7 @@ def save_annotations(
         video = _published(con, video_id)
         existing = {s["id"]: s for s in queries.segments.video_segments(con, video_id)}
         segments.check(con, body.tags, body.segments, existing=existing, duration_s=video["duration_s"])
+        copyrights.check(con, body.copyright)
         sent_ids = {s.id for s in body.segments if s.id is not None}
 
         changed = False  # a segment added, moved or removed: thumbnails to make or delete
@@ -143,7 +153,7 @@ def save_annotations(
         queries.videos.clear_video_tags(con, video_id)
         for tag in body.tags:
             queries.videos.insert_video_tag(con, video_id, tag.id, tag.value)
-        queries.videos.set_all_segments_done(con, video_id, body.all_segments_done)
+        queries.videos.set_details(con, video_id, body.all_segments_done, body.copyright, body.url)
         if changed or removed:
             queries.thumbnails.mark_thumbs_dirty(con, video_id)
 

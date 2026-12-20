@@ -19,6 +19,8 @@
 	"performer_name": { "min_length": 1, "max_length": 64 },
 	"tag_value": { "max_length": 64 },
 	"tag_id": { "min_length": 1, "max_length": 32, "pattern": "^[a-z0-9_]+$" },
+	"copyright_id": { "min_length": 1, "max_length": 32, "pattern": "^[a-z0-9_]+$" },
+	"video_url": { "max_length": 2048, "pattern": "^https?://\\S+$" },
 	"tag_value_id": { "min_length": 1, "max_length": 32, "pattern": "^[A-Za-z0-9_\\-]+$" },
 	"tag_name": { "min_length": 1, "max_length": 64 },
 	"tag_hint": { "min_length": 1, "max_length": 128 },

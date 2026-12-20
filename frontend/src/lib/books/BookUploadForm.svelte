@@ -1,10 +1,11 @@
 <script lang="ts">
 	// Uploading a book (PDF), at the end of the upload page (the 'book_mgmt' access): read on
 	// this device first (its page count, its own title and author, its first page as the
-	// thumbnail), then its reference and tags, then sent (tus) and queued; the server
+	// thumbnail), then its copyright, reference and tags, then sent (tus) and queued; the server
 	// publishes it within seconds. Steps and state: ./upload.svelte.ts (BookUpload).
 	import { beforeNavigate } from '$app/navigation';
-	import type { Tag } from '../api/types';
+	import type { Copyright, Tag } from '../api/types';
+	import CopyrightSelect from '../CopyrightSelect.svelte';
 	import { url } from '../base';
 	import ErrorMessage from '../ErrorMessage.svelte';
 	import { t } from '../i18n.svelte';
@@ -12,7 +13,7 @@
 	import ReferenceForm from './ReferenceForm.svelte';
 	import { BookUpload } from './upload.svelte';
 
-	let { tags, maxBytes }: { tags: Tag[]; maxBytes: number | null } = $props();
+	let { tags, copyrights, maxBytes }: { tags: Tag[]; copyrights: Copyright[]; maxBytes: number | null } = $props();
 	// The largest PDF the page opened with (the server checks anyway).
 	// svelte-ignore state_referenced_locally
 	const flow = new BookUpload(maxBytes);
@@ -71,6 +72,7 @@
 				{#if flow.pages}<p class="hint">{t('books.pages', { n: flow.pages })}</p>{/if}
 			</div>
 			<div class="form">
+				<CopyrightSelect {copyrights} bind:value={flow.copyright} disabled={flow.step !== 'edit'} />
 				<ReferenceForm bind:draft={flow.draft} disabled={flow.step !== 'edit'} />
 				<TagInput available={tags} bind:value={flow.tags} label={t('books.upload.tags')} />
 				{#if flow.step !== 'edit'}
@@ -84,7 +86,7 @@
 				<div class="buttons">
 					<button
 						type="button"
-						disabled={flow.step !== 'edit' || Object.keys(flow.problems).length > 0}
+						disabled={flow.step !== 'edit' || !flow.copyright || Object.keys(flow.problems).length > 0}
 						onclick={() => flow.proceed()}
 					>
 						{t('books.upload.send')}
