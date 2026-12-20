@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectMandatory } from '../required';
 import { CATALOG } from '../catalog';
 
 // The Options page, API faked (the real one: tests/e2e/options.spec.ts).
@@ -170,6 +171,7 @@ test('a new tag: problems listed until it can be created; a refusal shown', asyn
 	await expect(added).toHaveAttribute('open', '');
 	await expect(added.getByText('The ID: lowercase letters, digits and _ only.')).toBeVisible();
 	await expect(added.getByText('A name is needed in every language.')).toBeVisible();
+	await expectMandatory(added, ['ID', 'Name (English)', 'Name (Français)']);
 	await added.getByLabel('ID', { exact: true }).fill('place');
 	await added.getByLabel('Name (English)').fill('Place');
 	await added.getByLabel('Name (Français)').fill('Lieu');

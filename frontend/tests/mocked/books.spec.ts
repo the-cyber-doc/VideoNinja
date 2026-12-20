@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { BookRow, Tag } from '../../src/lib/api/types';
 import { CATALOG, KOKU } from '../catalog';
+import { expectMandatory, expectOptional } from '../required';
 import { checkTip, copyrightSelect, COPYRIGHTS, expectCopyrightChoices, routeCopyrights } from '../copyrights';
 import { pdfAnnotations } from '../pdf-annotations';
 import { bluish, drag, drawnColor, pageBox, touchDrag, yellowish } from '../viewer';
@@ -136,7 +137,7 @@ test('a PDF read here: its title, author and first page; the reference; uploaded
 	await page.getByLabel('Choose a PDF file').setInputFiles(PDF);
 
 	// What the PDF says about itself, and its first page (rendered by EmbedPDF's PDFium).
-	await expect(page.getByLabel('Title *')).toHaveValue('Togakure-ryu Densho');
+	await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Togakure-ryu Densho');
 	await expect(page.getByLabel('Name, as written')).toHaveValue('Masaaki Hatsumi');
 	const firstPage = page.getByRole('img', { name: 'First page of the book' });
 	await expect(firstPage).toBeVisible();
@@ -396,17 +397,20 @@ for (const [device, use] of [
 			await page.goto('/upload');
 			await page.getByLabel('Choose a PDF file').setInputFiles(PDF);
 			const book = page.getByRole('region', { name: 'Upload a book' });
-			await expect(book.getByLabel('Title *')).toHaveValue('Togakure-ryu Densho');
+			await expect(book.getByLabel('Title', { exact: true })).toHaveValue('Togakure-ryu Densho');
 			const select = copyrightSelect(book);
 			await expectCopyrightChoices(select);
 			await expect(select).toHaveValue('');
-			expect(await precedes(select, book.getByLabel('Title *'))).toBe(true); // the reference comes after it
+			expect(await precedes(select, book.getByLabel('Title', { exact: true }))).toBe(true); // the reference comes after it
 			await checkTip(
 				page,
 				book,
 				'Copyright',
 				COPYRIGHTS.en.flatMap((c) => [c.name, c.description])
 			);
+			// Marked mandatory: the copyright and the title only.
+			await expectMandatory(book, ['Copyright', 'Title']);
+			await expectOptional(book, ['Place of publication', 'Publisher (university for a thesis)', 'Date']);
 			const upload = book.getByRole('button', { name: 'Upload', exact: true });
 			await expect(upload).toBeDisabled();
 			await select.selectOption({ label: 'No copyright' });
@@ -430,7 +434,8 @@ for (const [device, use] of [
 			const select = copyrightSelect(form);
 			await expect(select).toHaveValue('kanninkan');
 			await expectCopyrightChoices(select);
-			expect(await precedes(select, form.getByLabel('Title *'))).toBe(true); // before the reference
+			expect(await precedes(select, form.getByLabel('Title', { exact: true }))).toBe(true); // before the reference
+			await expectMandatory(form, ['Copyright', 'Title']);
 			await checkTip(
 				page,
 				form,

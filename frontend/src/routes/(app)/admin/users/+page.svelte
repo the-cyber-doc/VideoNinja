@@ -1,6 +1,7 @@
 <script lang="ts">
 	// User management: the list (this page's data, +page.ts: access checked there) and
 	// its actions (users.svelte.ts). Markup only, and the confirmations.
+	import Required from '#lib/Required.svelte';
 	import ErrorMessage from '#lib/ErrorMessage.svelte';
 	import type { UserRow } from '#lib/api/types.js';
 	import { i18n, t } from '#lib/i18n.svelte.js';
@@ -53,7 +54,7 @@
 		<h2 id="h-new">{t('users.new_user')}</h2>
 		<form class="inline" onsubmit={create}>
 			<label>
-				{t('common.username')}
+				<Required>{t('common.username')}</Required>
 				<input
 					bind:value={username}
 					autocomplete="off"
@@ -71,7 +72,7 @@
 				/>
 			</label>
 			<label>
-				{t('users.role')}
+				<Required>{t('users.role')}</Required>
 				<select bind:value={role} required>
 					{#each data.roles as r (r.id)}
 						<option value={r.id}>{r.name}</option>

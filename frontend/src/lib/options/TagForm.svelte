@@ -3,6 +3,7 @@
 	// its format, then the panel of that format (values, regular expression, input
 	// hints). Saved as a whole; a new ID renames it everywhere. The translation IDs
 	// are shown as the server will store them (made from the IDs, never typed).
+	import Required from '../Required.svelte';
 	import { untrack } from 'svelte';
 	import ErrorMessage from '../ErrorMessage.svelte';
 	import { i18n, LANGUAGES, t, type MessageKey } from '../i18n.svelte';
@@ -45,7 +46,7 @@
 	<form onsubmit={submit} aria-label={title}>
 		<div class="row">
 			<label>
-				{t('options.tags.id')}
+				<Required>{t('options.tags.id')}</Required>
 				<input
 					bind:value={draft.id}
 					required
@@ -76,7 +77,7 @@
 			<div class="row">
 				{#each LANGS as lang (lang)}
 					<label>
-						{t('options.tags.name_in', { lang: LANGUAGES[lang] })}
+						<Required>{t('options.tags.name_in', { lang: LANGUAGES[lang] })}</Required>
 						<input bind:value={draft.names[lang]} required maxlength={rules.tag_name.max_length} />
 					</label>
 				{/each}

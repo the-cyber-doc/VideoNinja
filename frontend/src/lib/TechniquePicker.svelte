@@ -6,6 +6,7 @@
 	// validates it on the Options page) and chooses it. Rules: ./picker.ts. Shared by the
 	// segments' form and the books' annotations. `place` may carry more fields (a segment):
 	// only these five change; a step set to Other stays '' there until added.
+	import Required from './Required.svelte';
 	import { untrack } from 'svelte';
 	import { propose } from './api/proposals';
 	import type { CreatedEntry } from './api/types';
@@ -130,7 +131,7 @@
 	{#if step !== 'weapon' || weaponShown(place, others)}
 		{@const isForced = forced(others, step)}
 		<label class:invalid={invalid(step)}>
-			{t(LABELS[step])}
+			{#if required}<Required>{t(LABELS[step])}</Required>{:else}{t(LABELS[step])}{/if}
 			<select
 				value={others[step] ? OTHER : place[step]}
 				onchange={(e) => changed(step, e.currentTarget.value)}
@@ -150,7 +151,7 @@
 			<fieldset class="new" data-new={step}>
 				<span class="caption" id="{id}-{step}">{t('picker.new', { step: t(LABELS[step]) })}</span>
 				<label>
-					{t('picker.romaji')}
+					<Required>{t('picker.romaji')}</Required>
 					<input
 						bind:value={names[step].romaji}
 						aria-describedby="{id}-{step}"

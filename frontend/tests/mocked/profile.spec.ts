@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectMandatory, expectOptional } from '../required';
 
 // The API is faked: these tests check the page only, in Chromium and WebKit.
 const ME = { username: 'kenji', name: 'Kenji', role: 'user', role_name: 'User', access: ['segment'] };
@@ -24,6 +25,18 @@ test.describe('logged in', () => {
 	test('shows the username, read-only, and the current name', async ({ page }) => {
 		await expect(page.getByText('Username: kenji')).toBeVisible();
 		await expect(page.getByRole('region', { name: 'Display name' }).getByLabel('Name')).toHaveValue('Kenji');
+	});
+
+	test('mandatory fields marked: the passwords; not the display name', async ({ page }) => {
+		const password = page.getByRole('region', { name: 'Password' });
+		await expectMandatory(password, ['Current password', 'Confirm new password']);
+		const fresh = password.getByLabel(/^New password/);
+		await expect(fresh).toHaveAttribute('required', '');
+		await expect(password.locator('label', { hasText: /^New password/ }).locator('abbr.required')).toHaveAttribute(
+			'title',
+			'Mandatory'
+		);
+		await expectOptional(page.getByRole('region', { name: 'Display name' }), ['Name (optional)']);
 	});
 
 	test('new passwords must match, nothing is sent', async ({ page }) => {

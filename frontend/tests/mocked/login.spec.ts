@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { expectMandatory } from '../required';
 
 const rules = JSON.parse(readFileSync(new URL('../../../server/app/validation.json', import.meta.url), 'utf8'));
 
@@ -15,6 +16,23 @@ test('a pasted TOTP code keeps its digits only', async ({ page }) => {
 	await expect(code).toHaveValue('123456');
 	await code.fill('12-34 56 78');
 	await expect(code).toHaveValue('123456');
+});
+
+test('every field is mandatory: marked by an asterisk saying so when hovered', async ({ page }) => {
+	await expectMandatory(page, ['Username', 'Password', 'Authenticator code']);
+	const mark = page.locator('label', { hasText: 'Username' }).locator('abbr.required');
+	await mark.hover();
+	await expect(mark).toHaveAttribute('title', 'Mandatory');
+	// Nothing sent without the code (the browser says it is missing).
+	let sent = false;
+	await page.route('/api/auth/login', (r) => ((sent = true), r.fulfill({ status: 204 })));
+	await page.getByLabel('Username').fill('kenji');
+	await page.getByLabel('Password').fill('secret');
+	await page.getByRole('button', { name: 'Log in' }).click();
+	expect(await page.getByLabel('Authenticator code').evaluate((el: HTMLInputElement) => el.validity.valueMissing)).toBe(
+		true
+	);
+	expect(sent).toBe(false);
 });
 
 test('fields follow the shared length rules', async ({ page }) => {

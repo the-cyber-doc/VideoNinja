@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { CATALOG as FULL, KOKU, STAFF } from '../catalog';
+import { expectMandatory, expectOptional } from '../required';
 import { checkTip, copyrightSelect, COPYRIGHTS, expectCopyrightChoices, routeCopyrights } from '../copyrights';
 import { touchDrag } from '../viewer';
 import type { Tag } from '../../src/lib/api/types';
@@ -702,6 +703,20 @@ for (const [device, use] of DEVICES) {
 			expect(body).toMatchObject({ copyright: 'kacem_zoughari', url: null });
 		});
 
+		test("mandatory fields marked: the copyright, each segment's place and performer; not the URL", async ({
+			page
+		}) => {
+			await setup(page);
+			await openClip(page);
+			await expectMandatory(details(page), ['Copyright']);
+			await expectOptional(details(page), ['URL']);
+			await drag(page, 0.1, 0.4);
+			const segment = page.getByRole('article', { name: 'Segment 1' });
+			await expectMandatory(segment, [/^School/, /^Category/, /^Scroll or form/, /^Technique/, /^Performer/]);
+			const batch = page.getByRole('region', { name: 'Import several videos' });
+			await expectMandatory(batch, ['Copyright']); // the mass import's
+		});
+
 		test('the URL: optional, checked as typed, explained by its tip, sent', async ({ page }) => {
 			const fake = await setup(page);
 			await openClip(page);
@@ -743,6 +758,7 @@ test('video details in French: the choices and the tips translated', async ({ pa
 		'fr'
 	);
 	await checkTip(page, section, 'URL', ['YouTube, Vimeo ou Onmitsukage'], 'fr');
+	await expectMandatory(section, ['Droit d’auteur'], 'fr');
 	await section.getByLabel('URL', { exact: true }).fill('youtube');
 	await expect(section.getByText('Ce n’est pas une adresse web')).toBeVisible();
 });

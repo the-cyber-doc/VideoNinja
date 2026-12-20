@@ -81,7 +81,7 @@ test('one word in everything: a video, its segment, a book, its pages, a note, a
 	await page.goto('upload');
 	await page.getByLabel('Choose a PDF file').setInputFiles(BOOK);
 	await expect(page.getByRole('img', { name: 'First page of the book' })).toBeVisible({ timeout: 20_000 });
-	await expect(page.getByLabel('Title *')).toHaveValue('The Quokka Scroll'); // from the PDF
+	await expect(page.getByLabel('Title', { exact: true })).toHaveValue('The Quokka Scroll'); // from the PDF
 	await page.getByLabel('As written', { exact: true }).uncheck();
 	await page.getByLabel('Family name').fill('Sato');
 	await page.getByLabel('Given name').fill('Hana');

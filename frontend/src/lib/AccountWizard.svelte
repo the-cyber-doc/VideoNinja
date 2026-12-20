@@ -2,6 +2,7 @@
 	// Account creation wizard, shared by /setup (first start) and /register (an
 	// invitation): its steps and state are the Wizard's (wizard.svelte.ts); here, the
 	// forms and the navigation to the login page.
+	import Required from './Required.svelte';
 	import ErrorMessage from './ErrorMessage.svelte';
 	import { goto } from '$app/navigation';
 	import { url } from '#lib/base.js';
@@ -53,7 +54,7 @@
 				<code>docker logs videoninja</code>.
 			</p>
 			<label>
-				{t('wizard.step.setup_token')}
+				<Required>{t('wizard.step.setup_token')}</Required>
 				<input
 					bind:value={w.token}
 					autocomplete="off"
@@ -76,7 +77,7 @@
 		<form onsubmit={submit(w.submitAccount)}>
 			{#if w.setup}
 				<label>
-					{t('common.username')}
+					<Required>{t('common.username')}</Required>
 					<input
 						bind:value={w.username}
 						autocomplete="username"
@@ -100,7 +101,7 @@
 				<input bind:value={w.name} autocomplete="name" maxlength={rules.display_name.max_length} />
 			</label>
 			<label>
-				{t('common.password_min', { min: rules.password.min_length })}
+				<Required>{t('common.password_min', { min: rules.password.min_length })}</Required>
 				<input
 					type="password"
 					bind:value={w.password}
@@ -111,7 +112,7 @@
 				/>
 			</label>
 			<label>
-				{t('common.confirm_password')}
+				<Required>{t('common.confirm_password')}</Required>
 				<input
 					type="password"
 					bind:value={w.password2}
@@ -129,7 +130,7 @@
 			<img class="qr" src={w.totp.qr} alt={t('common.qr_alt')} width="200" height="200" />
 			<p class="hint">{t('common.manual_key')} <code class="secret">{w.totp.secret}</code></p>
 			<label>
-				{t('common.totp_code')}
+				<Required>{t('common.totp_code')}</Required>
 				<input
 					value={w.totpCode}
 					oninput={(e) => (w.totpCode = onTotpInput(e))}

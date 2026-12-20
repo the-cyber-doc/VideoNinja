@@ -2,6 +2,7 @@
 	// A book's reference, by type of work (reference.ts: the fields each type asks for),
 	// with its names (authors, editors, translators: family + given name, or a name
 	// written as is), and the bibliography entry it gives, live (Chicago style).
+	import Required from '../Required.svelte';
 	import ErrorMessage from '../ErrorMessage.svelte';
 	import IconButton from '../IconButton.svelte';
 	import { t, type MessageKey } from '../i18n.svelte';
@@ -108,7 +109,7 @@
 			{@const problem = touched[field] ? found[field] : undefined}
 			<div class="field" class:long={LONG.includes(field)}>
 				<label>
-					{label(field)}{#if field === 'title'}&nbsp;*{/if}
+					{#if field === 'title'}<Required>{label(field)}</Required>{:else}{label(field)}{/if}
 					{#if field === 'note'}
 						<textarea
 							bind:value={draft.fields[field]}

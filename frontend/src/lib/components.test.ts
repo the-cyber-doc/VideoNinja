@@ -40,13 +40,15 @@ describe('shared components', () => {
 	});
 
 	it('a username field is typed as is: no capital, correction or spelling check', () => {
-		// The input right after the label's "Username" text (hidden read-only copies for
-		// password managers have no label and nothing to type).
+		// The input right after the label's "Username" text, marked mandatory or not (hidden read-only
+		// copies for password managers have no label and nothing to type).
 		const fields = files.flatMap((path) =>
-			[...markup(path).matchAll(/\{t\('common\.username'\)\}\s*<input\b([^>]*?)\/>/gs)].map(([, attrs]) => ({
-				path,
-				attrs
-			}))
+			[...markup(path).matchAll(/\{t\('common\.username'\)\}(?:<\/Required>)?\s*<input\b([^>]*?)\/>/gs)].map(
+				([, attrs]) => ({
+					path,
+					attrs
+				})
+			)
 		);
 		expect(fields.map((f) => f.path).sort()).toEqual([
 			'lib/AccountWizard.svelte',
@@ -58,5 +60,21 @@ describe('shared components', () => {
 				expect(attrs, `${path}: ${attribute}`).toContain(attribute);
 			}
 		}
+	});
+
+	it('a mandatory field shows it: its name in Required (the asterisk with a "Mandatory" tooltip)', () => {
+		// The comment's text: its only field, named by its placeholder (no label shown).
+		const unmarked = ['lib/techniques/CommentForm.svelte'];
+		const offenders = files
+			.filter((path) => !unmarked.includes(path) && path !== 'lib/Required.svelte')
+			.filter((path) => {
+				const text = markup(path);
+				const fields = [...text.matchAll(/<(input|select|textarea)\b[^>]*>/gs)].filter(([tag]) =>
+					/\srequired(?=[\s/>])|\{required\}/.test(tag)
+				).length;
+				const marked = (text.match(/<Required>/g) ?? []).length;
+				return fields > marked;
+			});
+		expect(offenders).toEqual([]);
 	});
 });

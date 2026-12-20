@@ -1,6 +1,7 @@
 <script lang="ts">
 	// One segment: its times, its technique (../TechniquePicker: school › … › technique),
 	// performer (or a new one), tags. All but tags are mandatory.
+	import Required from '../Required.svelte';
 	import ErrorMessage from '../ErrorMessage.svelte';
 	import type { Catalog } from '../catalog.svelte';
 	import IconButton from '../IconButton.svelte';
@@ -94,7 +95,7 @@
 	<div class="fields">
 		<TechniquePicker bind:place={segment} {catalog} invalid={(step) => missing(step)} />
 		<label class:invalid={missing('performer')}>
-			{t('upload.segment.performer')}
+			<Required>{t('upload.segment.performer')}</Required>
 			{#if adding}
 				<span class="add">
 					<input

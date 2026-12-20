@@ -2,6 +2,7 @@
 	// A list tag's values: each one's ID and name in every language, its translation ID
 	// as it will be stored (tag_value.<tag>.<value>.name, following both IDs as they are
 	// typed), and how often it is used. A filter for long lists (countries).
+	import Required from '../Required.svelte';
 	import IconButton from '../IconButton.svelte';
 	import { LANGUAGES, t } from '../i18n.svelte';
 	import { valueNameId } from '../tags';
@@ -32,7 +33,7 @@
 		{#each shown as value (value.key)}
 			<li class="value">
 				<label>
-					{t('options.tags.value_id')}
+					<Required>{t('options.tags.value_id')}</Required>
 					<input
 						bind:value={value.id}
 						required
@@ -46,7 +47,7 @@
 				</label>
 				{#each LANGS as lang (lang)}
 					<label>
-						{t('options.tags.name_in', { lang: LANGUAGES[lang] })}
+						<Required>{t('options.tags.name_in', { lang: LANGUAGES[lang] })}</Required>
 						<input bind:value={value.names[lang]} required maxlength={rules.tag_name.max_length} />
 					</label>
 				{/each}

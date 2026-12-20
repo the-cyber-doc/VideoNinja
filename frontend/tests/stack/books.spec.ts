@@ -108,7 +108,7 @@ test('the Books entry: in the menu with book_mgmt; the upload page offers books'
 
 test('a text PDF: read here, its reference, uploaded through tusd, published by the encoder', async ({ page }) => {
 	ids.text = await upload(page, PDF, async (p) => {
-		await expect(p.getByLabel('Title *')).toHaveValue('Togakure-ryu Densho'); // from the PDF itself
+		await expect(p.getByLabel('Title', { exact: true })).toHaveValue('Togakure-ryu Densho'); // from the PDF itself
 		await p.getByLabel('As written', { exact: true }).uncheck();
 		await p.getByLabel('Family name').fill('Hatsumi');
 		await p.getByLabel('Given name').fill('Masaaki');
@@ -120,7 +120,7 @@ test('a text PDF: read here, its reference, uploaded through tusd, published by 
 test('a Japanese manuscript without its fonts: its first page drawn with the app’s font', async ({ page }) => {
 	ids.jp = await upload(page, JP, async (p) => {
 		await p.getByLabel('Type of work').selectOption('manuscript');
-		await p.getByLabel('Title *').fill('Ninpō Densho');
+		await p.getByLabel('Title', { exact: true }).fill('Ninpō Densho');
 		await p.getByLabel('Date', { exact: true }).fill('1800');
 		await p.getByLabel('Language (code)').fill('ja');
 	});

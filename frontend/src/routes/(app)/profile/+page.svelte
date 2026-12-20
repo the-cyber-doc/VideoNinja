@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Required from '#lib/Required.svelte';
 	import ErrorMessage from '#lib/ErrorMessage.svelte';
 	import * as profile from '#lib/api/profile.js';
 	import type { TotpEnrollment } from '#lib/api/types.js';
@@ -118,7 +119,7 @@
 				<!-- Lets password managers attach the new password to the right account. -->
 				<input type="text" value={user.username} autocomplete="username" hidden readonly />
 				<label>
-					{t('common.current_password')}
+					<Required>{t('common.current_password')}</Required>
 					<input
 						type="password"
 						bind:value={currentPassword}
@@ -128,7 +129,7 @@
 					/>
 				</label>
 				<label>
-					{t('profile.new_password_min', { min: rules.password.min_length })}
+					<Required>{t('profile.new_password_min', { min: rules.password.min_length })}</Required>
 					<input
 						type="password"
 						bind:value={newPassword}
@@ -139,7 +140,7 @@
 					/>
 				</label>
 				<label>
-					{t('profile.confirm_new_password')}
+					<Required>{t('profile.confirm_new_password')}</Required>
 					<input
 						type="password"
 						bind:value={newPassword2}
@@ -169,7 +170,7 @@
 					<img class="qr" src={totp.qr} alt={t('common.qr_alt')} width="200" height="200" />
 					<p class="hint">{t('common.manual_key')} <code class="secret">{totp.secret}</code></p>
 					<label>
-						{t('profile.totp_new_code')}
+						<Required>{t('profile.totp_new_code')}</Required>
 						<input
 							value={totpCode}
 							oninput={(e) => (totpCode = onTotpInput(e))}
@@ -182,7 +183,7 @@
 						/>
 					</label>
 					<label>
-						{t('common.current_password')}
+						<Required>{t('common.current_password')}</Required>
 						<input
 							type="password"
 							bind:value={totpPassword}

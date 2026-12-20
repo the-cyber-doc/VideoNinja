@@ -1,6 +1,7 @@
 <script lang="ts">
 	// A regexp tag's regular expression (the whole value must match it): refused until
 	// valid, and a test field that checks a value as the upload page will (bounds too).
+	import Required from '../Required.svelte';
 	import ErrorMessage from '../ErrorMessage.svelte';
 	import Icon from '../Icon.svelte';
 	import { i18n, t } from '../i18n.svelte';
@@ -20,7 +21,7 @@
 <fieldset>
 	<legend>{t('options.tags.regexp')}</legend>
 	<label>
-		{t('options.tags.regexp_label')}
+		<Required>{t('options.tags.regexp_label')}</Required>
 		<input
 			class="mono"
 			bind:value={draft.regexp}

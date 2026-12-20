@@ -3,6 +3,7 @@
 	// its ID, the whole ID shown as it will be), kanji, romaji, parent (a section's school,
 	// category and weapon; a technique's section), meanings; then Save, Validate (saved changes
 	// first), Merge into another entry of its kind, Delete (unused only). Rules: ./proposals.ts.
+	import Required from '../Required.svelte';
 	import { untrack } from 'svelte';
 	import type { ProposedEntry } from '../api/types';
 	import { BUKI, type Catalog } from '../catalog.svelte';
@@ -62,7 +63,7 @@
 		</p>
 		<div class="row">
 			<label>
-				{t('options.proposals.name')}
+				<Required>{t('options.proposals.name')}</Required>
 				<input
 					bind:value={draft.name}
 					required
@@ -75,7 +76,7 @@
 				/>
 			</label>
 			<label>
-				{t('options.proposals.romaji')}
+				<Required>{t('options.proposals.romaji')}</Required>
 				<input bind:value={draft.romaji} required maxlength={rules.catalog_romaji.max_length} />
 			</label>
 			<label>

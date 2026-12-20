@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Required from '#lib/Required.svelte';
 	import ErrorMessage from '#lib/ErrorMessage.svelte';
 	import { goto } from '$app/navigation';
 	import { url } from '#lib/base.js';
@@ -41,7 +42,7 @@
 	<h1>{t('login.title')}</h1>
 	<form onsubmit={submit}>
 		<label>
-			{t('common.username')}
+			<Required>{t('common.username')}</Required>
 			<input
 				bind:value={username}
 				autocomplete="username"
@@ -53,7 +54,7 @@
 			/>
 		</label>
 		<label>
-			{t('common.password')}
+			<Required>{t('common.password')}</Required>
 			<input
 				type="password"
 				bind:value={password}
@@ -63,7 +64,7 @@
 			/>
 		</label>
 		<label>
-			{t('common.totp_code')}
+			<Required>{t('common.totp_code')}</Required>
 			<input
 				value={totpCode}
 				oninput={(e) => (totpCode = onTotpInput(e))}
@@ -72,6 +73,7 @@
 				minlength={rules.totp_code.min_length}
 				pattern={rules.totp_code.pattern}
 				placeholder="123456"
+				required
 			/>
 		</label>
 		<ErrorMessage {error} />

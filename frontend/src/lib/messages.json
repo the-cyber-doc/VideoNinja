@@ -345,6 +345,7 @@
 		"en": "A value is not valid.",
 		"fr": "Une valeur n'est pas valide."
 	},
+	"common.required": { "en": "Mandatory", "fr": "Obligatoire" },
 	"common.reference": { "en": "Reference: {id}", "fr": "Référence : {id}" },
 	"common.deleted_user": { "en": "a deleted user", "fr": "un utilisateur supprimé" },
 	"common.username": { "en": "Username", "fr": "Nom d'utilisateur" },
