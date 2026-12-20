@@ -52,7 +52,7 @@ describe('shared components', () => {
 		);
 		expect(fields.map((f) => f.path).sort()).toEqual([
 			'lib/AccountWizard.svelte',
-			'routes/(app)/admin/users/+page.svelte',
+			'routes/(app)/accesses/+page.svelte',
 			'routes/login/+page.svelte'
 		]);
 		for (const { path, attrs } of fields) {

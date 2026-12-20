@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from .. import queries
 from ..core import db
 from ..core.errors import ApiError
-from ..domain import audit, copyrights, segments
+from ..domain import audit, copyrights, entitlements, segments
 from ..domain.copyrights import CopyrightId, SourceUrl
 from ..domain.segments import AnnotatedSegment, TagIn
 from ..queries.users import User
@@ -68,9 +68,10 @@ class AnnotationsOut(_AnnotationsBase):
     segments: list[SegmentOut]
 
 
-def _published(con: sqlite3.Connection, video_id: int) -> sqlite3.Row:
+def _published(con: sqlite3.Connection, video_id: int, me: User) -> sqlite3.Row:
+    """The video, if published and `me` may watch it; else 404."""
     row = queries.videos.published_video(con, video_id)
-    if row is None:
+    if row is None or not entitlements.can_watch(con, me, video_id):
         raise ApiError("video.unknown")
     return row
 
@@ -80,36 +81,42 @@ def _tags(rows: Iterable[sqlite3.Row]) -> list[TagIn]:
 
 
 @router.get("/videos")
-def list_videos(_: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)) -> list[VideoOut]:
-    """Every published video with its tags, newest upload first."""
+def list_videos(me: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)) -> list[VideoOut]:
+    """Every published video `me` may watch, with its tags, newest upload first."""
+    held = entitlements.held(me)
     with db.read(con):  # the videos and their tags from the same moment
         tags: dict[int, list[sqlite3.Row]] = {}
-        for r in queries.videos.published_video_tags(con):
+        for r in queries.videos.published_video_tags(con, held):
             tags.setdefault(r["video"], []).append(r)
-        return [VideoOut(**dict(r), tags=_tags(tags.get(r["id"], []))) for r in queries.videos.published_videos(con)]
+        return [
+            VideoOut(**dict(r), tags=_tags(tags.get(r["id"], []))) for r in queries.videos.published_videos(con, held)
+        ]
 
 
 @router.get("/videos/{video_id}/annotations")
 def get_annotations(
-    video_id: int, _: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)
+    video_id: int, me: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)
 ) -> AnnotationsOut:
     with db.read(con):  # segments and their tags from the same save
-        video = _published(con, video_id)
-        segment_tags: dict[int, list[sqlite3.Row]] = {}
-        for r in queries.segments.video_segment_tags(con, video_id):
-            segment_tags.setdefault(r["segment"], []).append(r)
-        return AnnotationsOut(
-            all_segments_done=video["all_segments_done"],
-            original_filename=video["original_filename"],
-            uploaded_by=video["uploaded_by"],
-            copyright=video["copyright"],
-            url=video["url"],
-            tags=_tags(queries.videos.video_tags(con, video_id)),
-            segments=[
-                SegmentOut(**dict(s), tags=_tags(segment_tags.get(s["id"], [])))
-                for s in queries.segments.video_segments(con, video_id)
-            ],
-        )
+        return _annotations(con, video_id, _published(con, video_id, me))
+
+
+def _annotations(con: sqlite3.Connection, video_id: int, video: sqlite3.Row) -> AnnotationsOut:
+    segment_tags: dict[int, list[sqlite3.Row]] = {}
+    for r in queries.segments.video_segment_tags(con, video_id):
+        segment_tags.setdefault(r["segment"], []).append(r)
+    return AnnotationsOut(
+        all_segments_done=video["all_segments_done"],
+        original_filename=video["original_filename"],
+        uploaded_by=video["uploaded_by"],
+        copyright=video["copyright"],
+        url=video["url"],
+        tags=_tags(queries.videos.video_tags(con, video_id)),
+        segments=[
+            SegmentOut(**dict(s), tags=_tags(segment_tags.get(s["id"], [])))
+            for s in queries.segments.video_segments(con, video_id)
+        ],
+    )
 
 
 @router.put("/videos/{video_id}/annotations", dependencies=[Depends(rebuild_after_write)])
@@ -122,7 +129,7 @@ def save_annotations(
     # One write transaction from the first read: two editors saving the same video
     # at once are applied one after the other, never mixed.
     with db.write(con):
-        video = _published(con, video_id)
+        video = _published(con, video_id, me)
         existing = {s["id"]: s for s in queries.segments.video_segments(con, video_id)}
         segments.check(con, body.tags, body.segments, existing=existing, duration_s=video["duration_s"])
         copyrights.check(con, body.copyright)
@@ -154,8 +161,12 @@ def save_annotations(
         for tag in body.tags:
             queries.videos.insert_video_tag(con, video_id, tag.id, tag.value)
         queries.videos.set_details(con, video_id, body.all_segments_done, body.copyright, body.url)
+        entitlements.entitle_video(con, video_id)  # its copyright may have changed
         if changed or removed:
             queries.thumbnails.mark_thumbs_dirty(con, video_id)
 
     audit.event("annotations.saved", video_id=video_id, segments=len(body.segments), removed=len(removed))
-    return get_annotations(video_id, me, con)
+    with db.read(con):  # as saved, even when its new copyright is out of the editor's reach
+        row = queries.videos.published_video(con, video_id)
+        assert row is not None  # published videos are never unpublished  # nosec B101
+        return _annotations(con, video_id, row)

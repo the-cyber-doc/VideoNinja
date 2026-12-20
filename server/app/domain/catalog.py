@@ -5,6 +5,9 @@ the segments', videos' and books' tags; the client's search indexes every langua
 
 Entries proposed by users and not validated yet are in it too, marked "proposed".
 
+One per set of entitlements held (domain/entitlements.py): its segments (and their performers)
+are those of the videos that set lets one watch; the rest is the same for everybody.
+
 Written to static files by `snapshot`, which also serves it. Same IDs as the
 database, nulls omitted, names stored once and referenced by ID.
 """
@@ -26,12 +29,13 @@ def _named(row: sqlite3.Row, lang: str) -> dict[str, Any]:
     return out
 
 
-def _segments(con: sqlite3.Connection) -> list[dict[str, Any]]:
+def _segments(con: sqlite3.Connection, held: list[str]) -> list[dict[str, Any]]:
     tagged: dict[int, list[dict[str, str]]] = {}
-    for r in queries.catalog.segment_tags(con):
+    for r in queries.catalog.segment_tags(con, held):
         tagged.setdefault(r["segment"], []).append({"id": r["tag"], **({"value": r["value"]} if r["value"] else {})})
     return [
-        {**dict(r), **({"tags": tagged[r["id"]]} if r["id"] in tagged else {})} for r in queries.catalog.segments(con)
+        {**dict(r), **({"tags": tagged[r["id"]]} if r["id"] in tagged else {})}
+        for r in queries.catalog.segments(con, held)
     ]
 
 
@@ -49,7 +53,8 @@ def _tags(con: sqlite3.Connection, lang: str) -> list[dict[str, Any]]:
     ]
 
 
-def build(con: sqlite3.Connection, lang: str) -> dict[str, Any]:
+def build(con: sqlite3.Connection, lang: str, held: list[str]) -> dict[str, Any]:
+    """The catalogue in that language for whoever holds exactly these entitlements."""
     return {
         "schools": [_named(r, lang) for r in queries.catalog.schools(con)],
         "categories": [_named(r, lang) for r in queries.catalog.categories(con)],
@@ -64,7 +69,7 @@ def build(con: sqlite3.Connection, lang: str) -> dict[str, Any]:
             for r in queries.catalog.sections(con)
         ],
         "techniques": [{**_named(r, lang), "section": r["section"]} for r in queries.catalog.techniques(con)],
-        "segments": _segments(con),
-        "performers": [dict(r) for r in queries.catalog.segment_performers(con)],
+        "segments": _segments(con, held),
+        "performers": [dict(r) for r in queries.catalog.segment_performers(con, held)],
         "tags": _tags(con, lang),
     }

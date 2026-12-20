@@ -3,6 +3,8 @@
 	"setup_token": { "max_length": 128 },
 	"invite_token": { "max_length": 128 },
 	"role_id": { "max_length": 32 },
+	"group_name": { "min_length": 1, "max_length": 64, "pattern": "^\\S(?:.*\\S)?$" },
+	"entitlement_id": { "min_length": 1, "max_length": 32, "pattern": "^[a-z0-9_]+$" },
 	"username": { "min_length": 3, "max_length": 32, "pattern": "^[a-z0-9._\\-]+$" },
 	"display_name": { "max_length": 64 },
 	"password": { "min_length": 12, "max_length": 256 },

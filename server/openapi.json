@@ -950,6 +950,10 @@
             "title": "Description",
             "type": "string"
           },
+          "entitled": {
+            "title": "Entitled",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -962,7 +966,8 @@
         "required": [
           "id",
           "name",
-          "description"
+          "description",
+          "entitled"
         ],
         "title": "Copyright",
         "type": "object"
@@ -1094,6 +1099,24 @@
         "title": "Date",
         "type": "object"
       },
+      "EntitlementOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "EntitlementOut",
+        "type": "object"
+      },
       "EntryEdit": {
         "properties": {
           "descriptions": {
@@ -1146,6 +1169,69 @@
           "exists"
         ],
         "title": "ExistsOut",
+        "type": "object"
+      },
+      "GroupEntitlements": {
+        "properties": {
+          "entitlements": {
+            "default": [],
+            "items": {
+              "maxLength": 32,
+              "minLength": 1,
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            "title": "Entitlements",
+            "type": "array"
+          },
+          "group": {
+            "title": "Group",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "group"
+        ],
+        "title": "GroupEntitlements",
+        "type": "object"
+      },
+      "GroupIn": {
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^\\S(?:.*\\S)?$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "GroupIn",
+        "type": "object"
+      },
+      "GroupOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "members": {
+            "title": "Members",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "members"
+        ],
+        "title": "GroupOut",
         "type": "object"
       },
       "HealthOut": {
@@ -3130,6 +3216,22 @@
         "title": "UploadStatus",
         "type": "object"
       },
+      "UserGroupsIn": {
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "UserGroupsIn",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "access": {
@@ -3175,6 +3277,13 @@
       },
       "UserRow": {
         "properties": {
+          "groups": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -3214,6 +3323,7 @@
           "username",
           "name",
           "role",
+          "groups",
           "status"
         ],
         "title": "UserRow",
@@ -3362,6 +3472,349 @@
         "summary": "About",
         "tags": [
           "about"
+        ]
+      }
+    },
+    "/api/admin/entitlements": {
+      "get": {
+        "description": "Every entitlement in its order, named in the request's language.",
+        "operationId": "list_entitlements_api_admin_entitlements_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "time-zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time-Zone"
+            }
+          },
+          {
+            "in": "header",
+            "name": "accept-language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Accept-Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EntitlementOut"
+                  },
+                  "title": "Response List Entitlements Api Admin Entitlements Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An error (core/errors.py: ERRORS)"
+          }
+        },
+        "summary": "List Entitlements",
+        "tags": [
+          "accesses"
+        ]
+      }
+    },
+    "/api/admin/group-entitlements": {
+      "get": {
+        "description": "Which entitlements each group gives: every group, by ID.",
+        "operationId": "get_matrix_api_admin_group_entitlements_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "time-zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time-Zone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupEntitlements"
+                  },
+                  "title": "Response Get Matrix Api Admin Group Entitlements Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An error (core/errors.py: ERRORS)"
+          }
+        },
+        "summary": "Get Matrix",
+        "tags": [
+          "accesses"
+        ]
+      },
+      "put": {
+        "description": "The whole matrix replaced (a group left out gives none); then everybody's entitlements\nare computed again, in the background.",
+        "operationId": "save_matrix_api_admin_group_entitlements_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "time-zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time-Zone"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/GroupEntitlements"
+                },
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An error (core/errors.py: ERRORS)"
+          }
+        },
+        "summary": "Save Matrix",
+        "tags": [
+          "accesses"
+        ]
+      }
+    },
+    "/api/admin/groups": {
+      "get": {
+        "description": "Every group by name, with its number of members.",
+        "operationId": "list_groups_api_admin_groups_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "time-zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time-Zone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupOut"
+                  },
+                  "title": "Response List Groups Api Admin Groups Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An error (core/errors.py: ERRORS)"
+          }
+        },
+        "summary": "List Groups",
+        "tags": [
+          "accesses"
+        ]
+      },
+      "post": {
+        "description": "A new group, without members nor entitlements. Names are unique, case ignored.",
+        "operationId": "create_group_api_admin_groups_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "time-zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time-Zone"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An error (core/errors.py: ERRORS)"
+          }
+        },
+        "summary": "Create Group",
+        "tags": [
+          "accesses"
+        ]
+      }
+    },
+    "/api/admin/groups/{group_id}": {
+      "delete": {
+        "description": "The group, its memberships and its entitlements; its members' entitlements are computed again.",
+        "operationId": "delete_group_api_admin_groups__group_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "time-zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time-Zone"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An error (core/errors.py: ERRORS)"
+          }
+        },
+        "summary": "Delete Group",
+        "tags": [
+          "accesses"
         ]
       }
     },
@@ -4279,6 +4732,68 @@
         ]
       }
     },
+    "/api/admin/users/{user_id}/groups": {
+      "put": {
+        "description": "The groups the user is a member of (all of them: the others are left); their\nentitlements are computed again. One's own included: nobody is above the entitlements.",
+        "operationId": "set_user_groups_api_admin_users__user_id__groups_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "time-zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time-Zone"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserGroupsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An error (core/errors.py: ERRORS)"
+          }
+        },
+        "summary": "Set User Groups",
+        "tags": [
+          "accesses"
+        ]
+      }
+    },
     "/api/admin/users/{user_id}/invite": {
       "get": {
         "description": "The current invitation, to copy the link again.",
@@ -4399,7 +4914,7 @@
     },
     "/api/admin/users/{user_id}/role": {
       "put": {
-        "description": "Give the user another role. Their sessions stay: a session reads its user's role on\nevery request, so the new accesses apply at their next one. Never one's own (an admin\nwould lose User Management).",
+        "description": "Give the user another role. Their sessions stay: a session reads its user's role on\nevery request, so the new accesses apply at their next one. Never one's own (an admin\nwould lose the Accesses page).",
         "operationId": "set_role_api_admin_users__user_id__role_put",
         "parameters": [
           {
@@ -4804,7 +5319,7 @@
     },
     "/api/books": {
       "get": {
-        "description": "Every book (queued, failed, published) with its reference and tags, newest upload first.",
+        "description": "Every book (queued, failed, published) `me` may read, with its reference and tags, newest\nupload first.",
         "operationId": "list_books_api_books_get",
         "parameters": [
           {
@@ -5028,7 +5543,7 @@
         ]
       },
       "get": {
-        "description": "One book (any status), as the list has it.",
+        "description": "One book (any status) `me` may read, as the list has it.",
         "operationId": "get_book_api_books__book_id__get",
         "parameters": [
           {
@@ -5407,7 +5922,7 @@
     },
     "/api/catalog": {
       "get": {
-        "description": "The catalogue file of the request's language. Behind nginx: an empty answer\nwith X-Accel-Redirect; nginx serves the file, its .br/.gz variant, ETag and\nCache-Control (the app sends none).",
+        "description": "The catalogue file of the request's language and of the user's entitlements (the\nsegments they may watch). Behind nginx: an empty answer with X-Accel-Redirect; nginx\nserves the file, its .br/.gz variant, ETag and Cache-Control (the app sends none).",
         "operationId": "get_catalog_api_catalog_get",
         "parameters": [
           {
@@ -6870,7 +7385,7 @@
     },
     "/api/videos": {
       "get": {
-        "description": "Every published video with its tags, newest upload first.",
+        "description": "Every published video `me` may watch, with its tags, newest upload first.",
         "operationId": "list_videos_api_videos_get",
         "parameters": [
           {

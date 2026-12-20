@@ -3,6 +3,7 @@ rules and the storage they call live outside (app/…): nothing here is imported
 
 from . import (
     about,
+    accesses,
     auth,
     book_annotations,
     books,
@@ -32,6 +33,7 @@ ROUTERS = (
     profile.router,
     register.router,
     users.router,
+    accesses.router,
     options.router,
     catalog.router,
     comments.router,

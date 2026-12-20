@@ -25,6 +25,12 @@ export type Role = Schemas['RoleOut'];
 export type Invite = Schemas['InviteOut'];
 export type NewUser = Schemas['CreateIn'];
 export type RoleChange = Schemas['RoleIn'];
+export type Group = Schemas['GroupOut'];
+export type NewGroup = Schemas['GroupIn'];
+export type UserGroups = Schemas['UserGroupsIn'];
+export type Entitlement = Schemas['EntitlementOut'];
+/** One row of the matrix: which entitlements a group gives. */
+export type GroupEntitlements = Schemas['GroupEntitlements'];
 export type Credentials = Schemas['LoginIn'];
 export type PasswordChange = Schemas['PasswordIn'];
 export type TotpConfirm = Schemas['TotpConfirmIn'];

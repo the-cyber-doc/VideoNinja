@@ -56,6 +56,9 @@ ERRORS: dict[str, tuple[int, str]] = {
     "user.delete_self": (400, "You cannot delete your own account"),
     "user.role_self": (400, "You cannot change your own role"),
     "user.no_invite": (404, "No valid invitation"),
+    "group.exists": (409, "A group already has this name"),
+    "group.unknown": (404, "No such group"),
+    "entitlement.unknown": (422, "Unknown entitlement: {entitlement}"),
     # Catalogue and comments
     "catalog.unavailable": (503, "Catalogue not available"),
     "technique.unknown": (404, "Unknown technique"),

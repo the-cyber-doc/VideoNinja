@@ -1,9 +1,14 @@
 """Videos: submitted, listed, retried, deleted; the published ones; their tags."""
 
+import json
 import sqlite3
 
+from .entitlements import WATCHABLE
 from .rows import inserted, one
 from .users import DELETED_USER_ID
+
+# The video may be watched with the entitlements held (a JSON array parameter).
+_WATCHABLE = WATCHABLE
 
 # Dates are text with their UTC offset, "2026-10-23T12:13:38+02:00" (app/clock.py),
 # in different timezones: always compare and sort them through datetime().
@@ -65,26 +70,28 @@ def user_videos(con: sqlite3.Connection, user_id: int, since: str) -> list[sqlit
     ).fetchall()
 
 
-def published_videos(con: sqlite3.Connection) -> list[sqlite3.Row]:
-    """Every published video with its number of segments, newest upload first. uploaded_by:
-    the uploader's display name (name, else username); None if unknown or deleted."""
+def published_videos(con: sqlite3.Connection, held: list[str]) -> list[sqlite3.Row]:
+    """Every published video the entitlements held let one watch, with its number of segments,
+    newest upload first. uploaded_by: the uploader's display name (name, else username); None
+    if unknown or deleted."""
     return con.execute(
         'SELECT v."id", v."original_filename", v."uploaded_at", v."duration_s", v."all_segments_done",'
         ' v."copyright", v."url", COALESCE(u."name", u."username") AS "uploaded_by",'
         ' (SELECT count(*) FROM "segment" s WHERE s."video" = v."id") AS "segment_count"'
         ' FROM "video" v LEFT JOIN "user" u ON u."id" = v."uploaded_by" AND u."id" <> ?'
-        " WHERE v.\"status\" = 'published'"
+        f" WHERE v.\"status\" = 'published' AND {_WATCHABLE}"  # constant  # nosec B608
         ' ORDER BY datetime(v."uploaded_at") DESC, v."id" DESC',
-        (DELETED_USER_ID,),
+        (DELETED_USER_ID, json.dumps(held)),
     ).fetchall()
 
 
-def published_video_tags(con: sqlite3.Connection) -> list[sqlite3.Row]:
-    """The tags of every published video (video, tag, value), by video then tag."""
+def published_video_tags(con: sqlite3.Connection, held: list[str]) -> list[sqlite3.Row]:
+    """The tags of those videos (video, tag, value), by video then tag."""
     return con.execute(
         'SELECT t."video", t."tag", t."value" FROM "video_has_tags" t'
         ' JOIN "video" v ON v."id" = t."video" AND v."status" = \'published\''
-        ' ORDER BY t."video", t."tag"'
+        f' WHERE {_WATCHABLE} ORDER BY t."video", t."tag"',  # constant  # nosec B608
+        (json.dumps(held),),
     ).fetchall()
 
 

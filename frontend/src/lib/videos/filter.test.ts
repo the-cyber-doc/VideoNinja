@@ -119,9 +119,9 @@ describe('options', () => {
 
 describe('copyrights', () => {
 	const COPYRIGHTS = [
-		{ id: 'none', name: 'No copyright', description: '' },
-		{ id: 'kanninkan', name: 'Kanninkan', description: '' },
-		{ id: 'standard', name: 'Standard', description: '' }
+		{ id: 'none', name: 'No copyright', description: '', entitled: true },
+		{ id: 'kanninkan', name: 'Kanninkan', description: '', entitled: true },
+		{ id: 'standard', name: 'Standard', description: '', entitled: true }
 	];
 	const videos = [
 		video(1, { copyright: 'standard' }),

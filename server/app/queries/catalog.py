@@ -3,6 +3,7 @@
 import json
 import sqlite3
 
+from .entitlements import WATCHABLE
 from .rows import one
 
 
@@ -54,39 +55,49 @@ def known_techniques(con: sqlite3.Connection, technique_ids: set[str]) -> set[st
     return {r[0] for r in rows}
 
 
-def segments(con: sqlite3.Connection) -> list[sqlite3.Row]:
-    """Segments of published videos only: the others are not encoded yet."""
+# The video may be watched with the entitlements given (a JSON array, the queries' last parameter).
+VISIBLE = WATCHABLE
+
+
+def segments(con: sqlite3.Connection, held: list[str]) -> list[sqlite3.Row]:
+    """Segments of published videos only (the others are not encoded yet) that the
+    entitlements held let one watch."""
     return con.execute(
         'SELECT s."id", s."video", s."technique", s."begin_s", s."end_s", s."performer"'
         ' FROM "segment" s JOIN "video" v ON v."id" = s."video"'
-        ' WHERE v."status" = \'published\' ORDER BY s."id"'
+        f' WHERE v."status" = \'published\' AND {VISIBLE} ORDER BY s."id"',  # constant  # nosec B608
+        (json.dumps(held),),
     ).fetchall()
 
 
-def segment_tags(con: sqlite3.Connection) -> list[sqlite3.Row]:
-    """The tags of the segments of published videos: "segment", "tag", "value" (NULL: none)."""
+def segment_tags(con: sqlite3.Connection, held: list[str]) -> list[sqlite3.Row]:
+    """The tags of those segments: "segment", "tag", "value" (NULL: none)."""
     return con.execute(
         'SELECT t."segment", t."tag", t."value" FROM "segment_has_tags" t'
         ' JOIN "segment" s ON s."id" = t."segment" JOIN "video" v ON v."id" = s."video"'
-        ' WHERE v."status" = \'published\' ORDER BY t."segment", t."tag"'
+        f' WHERE v."status" = \'published\' AND {VISIBLE} ORDER BY t."segment", t."tag"',  # constant  # nosec B608
+        (json.dumps(held),),
     ).fetchall()
 
 
-def segment_performers(con: sqlite3.Connection) -> list[sqlite3.Row]:
-    """The performers of the segments of published videos: "id", "name"."""
+def segment_performers(con: sqlite3.Connection, held: list[str]) -> list[sqlite3.Row]:
+    """The performers of those segments: "id", "name"."""
     return con.execute(
         'SELECT DISTINCT p."id", p."name" FROM "performer" p JOIN "segment" s ON s."performer" = p."id"'
-        ' JOIN "video" v ON v."id" = s."video" WHERE v."status" = \'published\' ORDER BY p."id"'
+        ' JOIN "video" v ON v."id" = s."video"'
+        f' WHERE v."status" = \'published\' AND {VISIBLE} ORDER BY p."id"',  # constant  # nosec B608
+        (json.dumps(held),),
     ).fetchall()
 
 
-def segment_media(con: sqlite3.Connection, segment_id: int) -> sqlite3.Row | None:
+def segment_media(con: sqlite3.Connection, segment_id: int, held: list[str]) -> sqlite3.Row | None:
     """The encoded video's SHA-256 (NULL until published), the segment's times and
-    its thumbnail file name: the segment's own, else its video's."""
+    its thumbnail file name: the segment's own, else its video's. None also when the
+    entitlements held do not let one watch it."""
     return one(
         con.execute(
             'SELECT v."sha256sum", s."begin_s", s."end_s", COALESCE(s."thumbnail", v."thumbnail") AS "thumbnail"'
-            ' FROM "segment" s JOIN "video" v ON v."id" = s."video" WHERE s."id" = ?',
-            (segment_id,),
+            f' FROM "segment" s JOIN "video" v ON v."id" = s."video" WHERE s."id" = ? AND {VISIBLE}',  # nosec B608
+            (segment_id, json.dumps(held)),
         )
     )

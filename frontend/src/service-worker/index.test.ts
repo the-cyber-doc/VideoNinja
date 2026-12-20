@@ -172,7 +172,7 @@ describe('the catalogue (stale-while-revalidate, per language)', () => {
 		expect(requested.filter((p) => p === '/api/catalog')).toHaveLength(2);
 	});
 
-	it('changed: the pages told; saved clips of removed or re-timed segments deleted', async () => {
+	it('changed: the pages told; saved clips of re-timed segments deleted, of removed ones kept', async () => {
 		network['/api/catalog'] = catalogue('"1"', [
 			{ id: 1, begin_s: 0, end_s: 5 },
 			{ id: 2, begin_s: 5, end_s: 9 },
@@ -196,12 +196,30 @@ describe('the catalogue (stale-while-revalidate, per language)', () => {
 		await done(sent);
 		expect([...media.entries.keys()].map((u) => new URL(u).pathname)).toEqual([
 			'/media/segment/1',
-			'/media/segment/1/thumbnail'
+			'/media/segment/1/thumbnail',
+			'/media/segment/3/thumbnail' // gone from the catalogue (no longer entitled): kept offline
 		]);
 		expect(sw.posted).toEqual([
 			{ type: 'media-deleted', url: `${ORIGIN}/media/segment/2` },
 			{ type: 'catalog-updated', lang: 'en' }
 		]);
+
+		// Segment 3 back with other times (IDs restarted on the server): its media deleted then.
+		const refresh = async (etag: string, segments: { id: number; begin_s: number; end_s: number }[]) => {
+			network['/api/catalog'] = catalogue(etag, segments);
+			const answer = request('/api/catalog', { headers: { 'Accept-Language': 'en' } });
+			await text(answer);
+			await done(answer);
+		};
+		await refresh('"3"', []);
+		expect(await media.match('/media/segment/3/thumbnail')).toBeDefined();
+		await refresh('"4"', [{ id: 3, begin_s: 1, end_s: 4 }]);
+		expect(await media.match('/media/segment/3/thumbnail')).toBeUndefined();
+		// Back with the same times: kept.
+		await media.put('/media/segment/3', new Response('x'));
+		await refresh('"5"', []);
+		await refresh('"6"', [{ id: 3, begin_s: 1, end_s: 4 }]);
+		expect(await media.match('/media/segment/3')).toBeDefined();
 	});
 
 	it('not JSON (a proxy page), refused, or offline: nothing deleted, the cached copy kept', async () => {

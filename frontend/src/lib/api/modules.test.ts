@@ -2,6 +2,7 @@
 // answer (the server's own tests check the answers themselves).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as about from './about';
+import * as accesses from './accesses';
 import * as auth from './auth';
 import * as books from './books';
 import * as catalog from './catalog';
@@ -187,6 +188,25 @@ const CALLS: [string, () => Promise<unknown>, string, string, unknown][] = [
 	['role', () => users.setRole(2, { role: 'uploader' }), 'PUT', '/api/admin/users/2/role', { role: 'uploader' }],
 	['deactivate', () => users.deactivateUser(2), 'POST', '/api/admin/users/2/deactivate', {}],
 	['delete user', () => users.deleteUser(2), 'DELETE', '/api/admin/users/2', undefined],
+	['groups', accesses.listGroups, 'GET', '/api/admin/groups', undefined],
+	['create group', () => accesses.createGroup({ name: 'kohai' }), 'POST', '/api/admin/groups', { name: 'kohai' }],
+	['delete group', () => accesses.deleteGroup(3), 'DELETE', '/api/admin/groups/3', undefined],
+	[
+		'user groups',
+		() => accesses.setUserGroups(2, { groups: [3] }),
+		'PUT',
+		'/api/admin/users/2/groups',
+		{ groups: [3] }
+	],
+	['entitlements', accesses.listEntitlements, 'GET', '/api/admin/entitlements', undefined],
+	['matrix', accesses.getMatrix, 'GET', '/api/admin/group-entitlements', undefined],
+	[
+		'save matrix',
+		() => accesses.saveMatrix([{ group: 3, entitlements: ['none'] }]),
+		'PUT',
+		'/api/admin/group-entitlements',
+		[{ group: 3, entitlements: ['none'] }]
+	],
 	['videos', videos.listVideos, 'GET', '/api/videos', undefined],
 	['annotations', () => videos.getAnnotations(5), 'GET', '/api/videos/5/annotations', undefined],
 	[

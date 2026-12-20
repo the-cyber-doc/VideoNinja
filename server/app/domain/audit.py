@@ -35,6 +35,10 @@ EVENTS: dict[str, int] = {
     "user.role_changed": INFO,  # from one role to another (applies at the user's next request)
     "user.registered": INFO,
     "invite.shown": INFO,  # an admin read an invitation link again
+    "user.groups_changed": INFO,  # groups, previous_groups (IDs); entitlements computed again
+    "group.created": INFO,
+    "group.deleted": INFO,  # its memberships and entitlements with it
+    "group.entitlements_changed": INFO,  # the matrix saved: added, removed ("<group>:<entitlement>")
     # Refusals
     "access.denied": WARNING,
     "request.cross_site": WARNING,

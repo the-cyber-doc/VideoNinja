@@ -487,3 +487,75 @@ def test_v7_brings_copyrights_and_urls(database, monkeypatch):
     assert sql(database, "SELECT count(*) FROM translation WHERE id LIKE 'copyright.%'") == [(0,)]
     assert sql(database, "SELECT original_filename FROM video") == [("kata.mp4",)]
     assert sql(database, "SELECT original_filename FROM book") == [("densho.pdf",)]
+
+
+GROUPS = [
+    ("senpai", "kacem_zoughari,kanninkan,none,standard"),
+    ("kohai", "kanninkan,none"),
+    ("guest", "kanninkan,none"),
+]
+
+
+ACCESS_NAME = "SELECT en, fr FROM translation WHERE id = 'access.user_mgmt.name'"
+
+
+def test_v7_brings_entitlements_and_groups(database, monkeypatch):
+    """v6 → v7: one entitlement per copyright (translated, its rule naming it); the groups senpai,
+    kohai and guest with theirs and no member; what each video and book needs computed. v7 → v6:
+    tables and translations go, the users and the content stay; up again: the same."""
+    build(database, 6)
+    sql(database, "INSERT INTO user (id, username, role) VALUES (5, 'kenji', 'user')")
+    sql(
+        database,
+        "INSERT INTO video (id, original_sha256, original_filename, uploaded_at) VALUES (3, 'b', 'kata.mp4', 'x')",
+    )
+    sql(
+        database,
+        "INSERT INTO book (id, sha256sum, original_filename, reference, uploaded_at)"
+        " VALUES (4, 'c', 'densho.pdf', '{}', 'x')",
+    )
+    for _ in range(2):
+        monkeypatch.setattr(db, "EXPECTED_VERSION", 7)
+        db.migrate()
+        assert sql(
+            database,
+            "SELECT e.id, n.en, n.fr, e.rule FROM entitlement e"
+            " JOIN translation n ON n.id = e.name ORDER BY e.position",
+        ) == [
+            ("none", "No copyright", "Sans droit d\u2019auteur", '{"copyright":["none"]}'),
+            ("kanninkan", "Kanninkan", "Kanninkan", '{"copyright":["kanninkan"]}'),
+            ("kacem_zoughari", "Kacem Zoughari", "Kacem Zoughari", '{"copyright":["kacem_zoughari"]}'),
+            ("standard", "Standard", "Standard", '{"copyright":["standard"]}'),
+        ]
+        assert (
+            sql(
+                database,
+                "SELECT g.name, (SELECT group_concat(entitlement, ',') FROM (SELECT entitlement FROM"
+                ' group_has_entitlement WHERE "group" = g.id ORDER BY entitlement)) FROM "group" g ORDER BY g.id',
+            )
+            == GROUPS
+        )
+        assert sql(database, "SELECT count(*) FROM user_has_group") == [(0,)]  # no member
+        assert sql(database, "SELECT count(*) FROM user_has_entitlement") == [(0,)]
+        assert sql(database, "SELECT video, entitlement FROM video_entitlement") == [(3, "kanninkan")]
+        assert sql(database, "SELECT book, entitlement FROM book_entitlement") == [(4, "kanninkan")]
+        assert sql(database, ACCESS_NAME) == [("Accesses", "Acc\u00e8s")]  # the page's new name
+
+        monkeypatch.setattr(db, "EXPECTED_VERSION", 6)
+        db.migrate()
+        names = "'entitlement', 'group', 'user_has_group', 'group_has_entitlement', 'user_has_entitlement',"
+        names += " 'video_entitlement', 'book_entitlement'"
+        assert sql(database, f"SELECT name FROM sqlite_master WHERE name IN ({names})") == []
+        assert sql(database, "SELECT count(*) FROM translation WHERE id LIKE 'entitlement.%'") == [(0,)]
+        assert sql(database, ACCESS_NAME) == [("User Management", "Gestion des utilisateurs")]
+        assert sql(database, "SELECT username FROM user WHERE id = 5") == [("kenji",)]
+        assert sql(database, "SELECT original_filename FROM video") == [("kata.mp4",)]
+        assert sql(database, "SELECT original_filename FROM book") == [("densho.pdf",)]
+
+
+def test_a_fresh_v7_has_the_groups(database):
+    """A new database (setup): the same entitlements and groups, nobody in them."""
+    build(database, 7)
+    assert [name for name, _ in GROUPS] == [n for (n,) in sql(database, 'SELECT name FROM "group" ORDER BY id')]
+    assert sql(database, "SELECT count(*) FROM group_has_entitlement") == [(8,)]
+    assert sql(database, "SELECT count(*) FROM user_has_group") == [(0,)]

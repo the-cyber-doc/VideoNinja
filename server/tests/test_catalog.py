@@ -4,7 +4,7 @@ from contextlib import closing
 from app.core import db
 from app.domain import snapshot
 
-from .conftest import connect
+from .conftest import connect, entitle_content
 from .test_auth import login
 
 # Techniques of the seed used by the tests (Gyokko Ryu, Jo Ryaku no Maki).
@@ -152,6 +152,7 @@ def add_segments(segment_thumbnail="seg1.jpg", video_thumbnail="thumb.jpg"):
             "INSERT INTO segment (video, technique, begin_s, end_s, performer)"
             " VALUES (1, 'gyokko.taijutsu.jo_ryaku.koku', 40, 55, 'hatsumi')"
         )
+        entitle_content(con)
 
 
 def test_seed_catalogue():

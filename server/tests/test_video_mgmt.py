@@ -10,7 +10,7 @@ import pytest
 from app.domain import snapshot
 from app.encoder import checks, notify, queue, thumbnails
 
-from .conftest import connect
+from .conftest import connect, entitle_content
 from .test_auth import login
 from .test_catalog import KETO, KOKU, SHA, add_segments
 from .test_users import USER_PASSWORD, create, register, user_login
@@ -45,6 +45,9 @@ def add_video(id_, status="published", all_done=False, uploaded_at="2026-02-01T0
         status,
         all_done,
     )
+    con = connect()
+    with con:
+        entitle_content(con)
 
 
 def test_seeded_access_and_role(client, admin_secret):
@@ -106,7 +109,7 @@ def test_list_published_videos(admin):
             "uploaded_at": "2026-03-01T00:00:00+00:00",
             "duration_s": 30.0,
             "all_segments_done": True,
-            "copyright": None,
+            "copyright": "kanninkan",  # add_video: a copyright, else nobody would see it
             "url": None,
             "segment_count": 0,
             "uploaded_by": None,

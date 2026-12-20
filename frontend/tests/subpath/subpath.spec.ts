@@ -55,7 +55,7 @@ test('every request, link and the service worker stay under the base path', asyn
 
 	await page.getByRole('button', { name: 'User menu' }).click();
 	await expect(page.getByRole('menuitem', { name: 'Profile' })).toHaveAttribute('href', `${BASE}/profile`);
-	await expect(page.getByRole('menuitem', { name: 'User Management' })).toHaveAttribute('href', `${BASE}/admin/users`);
+	await expect(page.getByRole('menuitem', { name: 'Accesses' })).toHaveAttribute('href', `${BASE}/accesses`);
 
 	const outside = requested.filter((path) => !path.startsWith(`${BASE}/`));
 	expect(outside).toEqual([]);

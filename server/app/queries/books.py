@@ -1,9 +1,14 @@
 """Books: submitted, listed, deleted, published by the encoder; their tags."""
 
+import json
 import sqlite3
 
+from .entitlements import READABLE
 from .rows import inserted, one
 from .users import DELETED_USER_ID
+
+# The book may be read with the entitlements held (a JSON array parameter).
+_READABLE = READABLE
 
 # Dates are text with their UTC offset, "2026-10-23T12:13:38+02:00" (app/clock.py),
 # in different timezones: always compare and sort them through datetime().
@@ -49,16 +54,17 @@ def book(con: sqlite3.Connection, book_id: int) -> sqlite3.Row | None:
     )
 
 
-def books(con: sqlite3.Connection) -> list[sqlite3.Row]:
-    """Every book (queued, failed and published), newest upload first. uploaded_by: the
-    uploader's display name (name, else username); None if unknown or deleted."""
+def books(con: sqlite3.Connection, held: list[str]) -> list[sqlite3.Row]:
+    """Every book (queued, failed and published) the entitlements held let one read, newest
+    upload first. uploaded_by: the uploader's display name (name, else username); None if
+    unknown or deleted."""
     return con.execute(
         'SELECT b."id", b."original_filename", b."status", b."error", b."pages", b."reference",'
         ' b."uploaded_at", b."thumbnail" IS NOT NULL AS "has_thumbnail", b."text_pages" IS NOT NULL AS "has_text",'
         ' b."copyright", COALESCE(u."name", u."username") AS "uploaded_by"'
         ' FROM "book" b LEFT JOIN "user" u ON u."id" = b."uploaded_by" AND u."id" <> ?'
-        ' ORDER BY datetime(b."uploaded_at") DESC, b."id" DESC',
-        (DELETED_USER_ID,),
+        f' WHERE {_READABLE} ORDER BY datetime(b."uploaded_at") DESC, b."id" DESC',  # constant  # nosec B608
+        (DELETED_USER_ID, json.dumps(held)),
     ).fetchall()
 
 

@@ -1,5 +1,6 @@
-"""User management (admin API): needs the "user_mgmt" access."""
+"""The users (admin API, the Accesses page): needs the "user_mgmt" access. Groups: accesses.py."""
 
+import json
 import sqlite3
 from typing import Literal
 
@@ -26,6 +27,7 @@ class UserRow(BaseModel):
     username: str
     name: str | None
     role: str
+    groups: list[int]  # the IDs of the groups they are a member of (accesses.py)
     # registered: password + TOTP set. invited: valid invitation. expired: an expired
     # invitation. deactivated: neither credentials nor invitation (a reset reactivates).
     status: Status
@@ -78,6 +80,7 @@ def list_users(_: User = Depends(admin), con: sqlite3.Connection = Depends(db.ge
             username=r["username"],
             name=r["name"],
             role=r["role"],
+            groups=json.loads(r["groups"]),
             status=_status(r),
         )
         for r in rows
@@ -137,7 +140,7 @@ def set_role(
 ) -> None:
     """Give the user another role. Their sessions stay: a session reads its user's role on
     every request, so the new accesses apply at their next one. Never one's own (an admin
-    would lose User Management)."""
+    would lose the Accesses page)."""
     if user_id == me.id:
         raise ApiError("user.role_self")
     with db.write(con):

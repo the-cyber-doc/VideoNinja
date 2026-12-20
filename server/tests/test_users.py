@@ -67,6 +67,7 @@ def test_create_and_list(admin):
         "username": "kenji",
         "name": None,
         "role": "user",
+        "groups": [connect().execute("SELECT id FROM \"group\" WHERE name = 'senpai'").fetchone()[0]],  # conftest
         "status": "invited",
     }
     roles = admin.get("/api/admin/roles").json()

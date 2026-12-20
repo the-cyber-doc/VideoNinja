@@ -8,7 +8,11 @@ from .rows import inserted
 
 # What a user's role allows, as a JSON array (one query with the user: no other per request).
 ACCESS = '(SELECT json_group_array(a."access") FROM "role_has_access" a WHERE a."role" = u."role") AS "access"'
-USER_COLUMNS = f'u."id", u."username", u."name", u."role", u."time_zone", {ACCESS}'
+# What the user may watch or read (computed from their groups: domain/entitlements.py), the same way.
+ENTITLEMENTS = (
+    '(SELECT json_group_array(e."entitlement") FROM "user_has_entitlement" e WHERE e."user" = u."id") AS "entitlements"'
+)
+USER_COLUMNS = f'u."id", u."username", u."name", u."role", u."time_zone", {ACCESS}, {ENTITLEMENTS}'
 # The generic "deleted user" (db_v3_init.sql): a deleted user's comments, segments, videos
 # and uploads are given to it. Never listed nor managed; its display name is None (the
 # frontend names it). Queries join it out: LEFT JOIN "user" u ON … AND u."id" <> DELETED_USER_ID.
@@ -25,12 +29,19 @@ class User:
     role: str
     time_zone: str | None  # IANA name, from the browser (clock.py)
     access: frozenset[str]  # e.g. {"user_mgmt", "upload"}
+    entitlements: frozenset[str] = frozenset()  # e.g. {"kanninkan", "none"}: what they may watch or read
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> User:
         """A row with USER_COLUMNS."""
         return cls(
-            row["id"], row["username"], row["name"], row["role"], row["time_zone"], frozenset(json.loads(row["access"]))
+            row["id"],
+            row["username"],
+            row["name"],
+            row["role"],
+            row["time_zone"],
+            frozenset(json.loads(row["access"])),
+            frozenset(json.loads(row["entitlements"])),
         )
 
 
@@ -87,14 +98,17 @@ def user_pw_hash(con: sqlite3.Connection, user_id: int) -> str | None:
 
 
 def list_users(con: sqlite3.Connection, now: str) -> list[sqlite3.Row]:
-    """Every user (not the deleted user) with "registered" (password + TOTP set), "invited"
-    (valid invitation) and "deactivated" (neither credentials nor invitation: registration
-    deletes the invitation and a reset makes one, only a deactivation leaves neither)."""
+    """Every user (not the deleted user) with their groups' IDs (a JSON array), "registered"
+    (password + TOTP set), "invited" (valid invitation) and "deactivated" (neither credentials
+    nor invitation: registration deletes the invitation and a reset makes one, only a
+    deactivation leaves neither)."""
     return con.execute(
         'SELECT u."id", u."username", u."name", u."role",'
         ' u."pw_hash" IS NOT NULL AND u."totp" IS NOT NULL AS "registered",'
         ' COALESCE(datetime(i."expires_at") > datetime(?), 0) AS "invited",'
-        ' u."pw_hash" IS NULL AND u."totp" IS NULL AND i."user" IS NULL AS "deactivated"'
+        ' u."pw_hash" IS NULL AND u."totp" IS NULL AND i."user" IS NULL AS "deactivated",'
+        ' (SELECT json_group_array(m."group") FROM (SELECT "group" FROM "user_has_group"'
+        ' WHERE "user" = u."id" ORDER BY "group") m) AS "groups"'
         ' FROM "user" u LEFT JOIN "invite" i ON i."user" = u."id"'
         ' WHERE u."id" <> ? ORDER BY u."username"',
         (now, DELETED_USER_ID),

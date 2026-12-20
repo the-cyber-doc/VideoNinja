@@ -9,7 +9,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 from . import api, encoder
 from .api import openapi, setup
 from .core import crypto, db, errors, logs, middleware, settings
-from .domain import audit, security, snapshot, tusd
+from .domain import audit, entitlements, security, snapshot, tusd
 
 
 @asynccontextmanager
@@ -22,6 +22,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         con = db.connect()
         try:
             security.purge_expired_sessions(con)
+            with db.write(con):  # a migration may have changed the rules: everything computed again
+                entitlements.recompute_all(con)
         finally:
             con.close()
         snapshot.rebuild()  # the database may have changed while the app was stopped
@@ -32,6 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     encoder.stop()  # the current encoding goes back to the queue
     tusd.stop()
+    entitlements.flush()  # a recomputation under way finishes (it schedules a rebuild)
     snapshot.flush()  # don't lose a pending rebuild
 
 

@@ -19,7 +19,7 @@ from .. import queries
 from ..core import clock, db
 from ..core.errors import ApiError
 from ..core.validation import RULES, field
-from ..domain import audit, copyrights, search, segments
+from ..domain import audit, copyrights, entitlements, search, segments
 from ..domain.copyrights import CopyrightId
 from ..domain.references import Reference
 from ..domain.segments import TagIn
@@ -149,6 +149,7 @@ def submit_book(
             body.thumbnail_upload,
             body.copyright,
         )
+        entitlements.entitle_book(con, book_id)  # who may read it, from its copyright
         for tag in body.tags:
             queries.books.insert_book_tag(con, book_id, tag.id, tag.value)
     audit.event("book.submitted", book_id=book_id, tus_id=body.upload)
@@ -156,29 +157,36 @@ def submit_book(
 
 
 @router.get("/books")
-def list_books(_: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)) -> list[BookOut]:
-    """Every book (queued, failed, published) with its reference and tags, newest upload first."""
+def list_books(me: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)) -> list[BookOut]:
+    """Every book (queued, failed, published) `me` may read, with its reference and tags, newest
+    upload first."""
     with db.read(con):  # the books and their tags from the same moment
         tags: dict[int, list[TagIn]] = {}
         for r in queries.books.book_tags(con):
             tags.setdefault(r["book"], []).append(TagIn(id=r["tag"], value=r["value"]))
-        return [_book_out(r, tags.get(r["id"], [])) for r in queries.books.books(con)]
+        return [_book_out(r, tags.get(r["id"], [])) for r in queries.books.books(con, entitlements.held(me))]
 
 
 @router.get("/books/{book_id}")
-def get_book(book_id: int, _: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)) -> BookOut:
-    """One book (any status), as the list has it."""
+def get_book(book_id: int, me: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)) -> BookOut:
+    """One book (any status) `me` may read, as the list has it."""
     with db.read(con):
-        row = queries.books.listed_book(con, book_id)
-        if row is None:
+        if not entitlements.can_read(con, me, book_id):
             raise ApiError("book.unknown")
-        tags = [TagIn(id=t["tag"], value=t["value"]) for t in queries.books.tags_of(con, book_id)]
-        return _book_out(row, tags)
+        return _listed(con, book_id)
+
+
+def _listed(con: sqlite3.Connection, book_id: int) -> BookOut:
+    """A book known to exist (its reader checked, or just edited)."""
+    row = queries.books.listed_book(con, book_id)
+    assert row is not None  # nosec B101
+    tags = [TagIn(id=t["tag"], value=t["value"]) for t in queries.books.tags_of(con, book_id)]
+    return _book_out(row, tags)
 
 
 @router.put("/books/{book_id}")
 def edit_book(
-    book_id: int, body: BookEditIn, _: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)
+    book_id: int, body: BookEditIn, me: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)
 ) -> BookOut:
     """A book's copyright, reference and tags, by any book manager (the library is shared)."""
     segments.check(con, body.tags, [])
@@ -186,14 +194,16 @@ def edit_book(
     with db.write(con):
         segments.check(con, body.tags, [])
         copyrights.check(con, body.copyright)
-        if queries.books.book(con, book_id) is None:
+        if queries.books.book(con, book_id) is None or not entitlements.can_read(con, me, book_id):
             raise ApiError("book.unknown")
         queries.books.set_reference(con, book_id, body.reference.to_json(), body.copyright)
+        entitlements.entitle_book(con, book_id)  # its copyright may have changed
         queries.books.clear_book_tags(con, book_id)
         for tag in body.tags:
             queries.books.insert_book_tag(con, book_id, tag.id, tag.value)
     audit.event("book.edited", book_id=book_id)
-    return get_book(book_id, _, con)
+    with db.read(con):  # as saved, even when its new copyright is out of the editor's reach
+        return _listed(con, book_id)
 
 
 @router.put("/books/{book_id}/thumbnail", status_code=status.HTTP_204_NO_CONTENT)
@@ -205,7 +215,7 @@ def replace_thumbnail(
     wait_finished(con, [body.upload])
     with db.write(con):
         book = queries.books.book(con, book_id)
-        if book is None or book["status"] != "published":
+        if book is None or book["status"] != "published" or not entitlements.can_read(con, me, book_id):
             raise ApiError("book.unknown")
         own_finished(con, me, body.upload, "image")
         replaced = queries.books.set_thumbnail_upload(con, book_id, body.upload)
@@ -215,14 +225,14 @@ def replace_thumbnail(
 
 @router.put("/books/{book_id}/text", status_code=status.HTTP_204_NO_CONTENT)
 def put_text(
-    book_id: int, body: BookTextIn, _: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)
+    book_id: int, body: BookTextIn, me: User = Depends(manager), con: sqlite3.Connection = Depends(db.get_db)
 ) -> None:
     """The text of the book's pages, extracted by the browser (the server has no PDF parser):
     at the upload, else by the viewer once (has_text false). Any book manager."""
     pages = [(body.first + i, search.clean(text)) for i, text in enumerate(body.pages)]
     with db.write(con):
         book = queries.books.book(con, book_id)
-        if book is None or book["status"] == "failed":
+        if book is None or book["status"] == "failed" or not entitlements.can_read(con, me, book_id):
             raise ApiError("book.unknown")
         if book["pages"] and body.first + len(body.pages) - 1 > book["pages"]:
             raise ApiError("book.text_pages", pages=book["pages"])

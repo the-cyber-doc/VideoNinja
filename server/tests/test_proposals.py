@@ -7,7 +7,7 @@ import pytest
 
 from app.domain import catalog, proposals
 
-from .conftest import connect
+from .conftest import connect, entitle_content
 from .test_book_annotations import HIGHLIGHT, annotate
 from .test_books import logged_in, published, sql
 from .test_catalog import KOKU, SHA
@@ -63,7 +63,7 @@ def snapshot():
     con = connect()
     con.row_factory = sqlite3.Row  # as the app's connections
     with con:
-        return catalog.build(con, "en")
+        return catalog.build(con, "en", ["kanninkan"])
 
 
 # --- the IDs ---
@@ -191,6 +191,7 @@ def add_segments():
                 "INSERT INTO segment (video, technique, begin_s, end_s, performer) VALUES (1, ?, ?, ?, 'hatsumi')",
                 (KOKU, begin, begin + 10),
             )
+        entitle_content(con)
 
 
 @pytest.fixture

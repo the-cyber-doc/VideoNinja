@@ -105,6 +105,18 @@
 		"en": "This user has no valid invitation.",
 		"fr": "Cet utilisateur n'a pas d'invitation valide."
 	},
+	"error.group.exists": {
+		"en": "A group already has this name.",
+		"fr": "Un groupe porte déjà ce nom."
+	},
+	"error.group.unknown": {
+		"en": "This group no longer exists.",
+		"fr": "Ce groupe n'existe plus."
+	},
+	"error.entitlement.unknown": {
+		"en": "Unknown entitlement: {entitlement}.",
+		"fr": "Habilitation inconnue : {entitlement}."
+	},
 	"error.catalog.unavailable": {
 		"en": "The catalogue is not available yet. Try again in a moment.",
 		"fr": "Le catalogue n'est pas encore disponible. Réessayez dans un instant."
@@ -777,7 +789,7 @@
 
 	"menu.user": { "en": "User menu", "fr": "Menu utilisateur" },
 	"menu.profile": { "en": "Profile", "fr": "Profil" },
-	"menu.user_mgmt": { "en": "User Management", "fr": "Gestion des utilisateurs" },
+	"menu.accesses": { "en": "Accesses", "fr": "Accès" },
 	"menu.options": { "en": "Options", "fr": "Options" },
 	"menu.about": { "en": "About", "fr": "À propos" },
 	"menu.logout": { "en": "Log out", "fr": "Se déconnecter" },
@@ -894,6 +906,39 @@
 	"users.reset_confirm": {
 		"en": "Reset the account of {username}? Their password and authenticator are removed, they are logged out, and they need a new invitation link to log in again.",
 		"fr": "Réinitialiser le compte de {username} ? Son mot de passe et son authentificateur sont supprimés, ses sessions sont fermées, et un nouveau lien d'invitation sera nécessaire pour se reconnecter."
+	},
+	"users.groups": { "en": "Groups", "fr": "Groupes" },
+	"users.groups_of": { "en": "Groups of {username}", "fr": "Groupes de {username}" },
+	"users.no_group": { "en": "No group", "fr": "Aucun groupe" },
+	"accesses.groups": { "en": "Groups", "fr": "Groupes" },
+	"accesses.groups_hint": {
+		"en": "A user sees the videos and books that the entitlements of their groups allow.",
+		"fr": "Un utilisateur voit les vidéos et les livres que permettent les habilitations de ses groupes."
+	},
+	"accesses.group_name": { "en": "Group name", "fr": "Nom du groupe" },
+	"accesses.add_group": { "en": "Add", "fr": "Ajouter" },
+	"accesses.no_groups": { "en": "No group yet.", "fr": "Aucun groupe pour l'instant." },
+	"accesses.members": { "en": "{count} member(s)", "fr": "{count} membre(s)" },
+	"accesses.remove_group": { "en": "Remove the group {name}", "fr": "Supprimer le groupe {name}" },
+	"accesses.remove_group_confirm": {
+		"en": "Remove the group {name}? Its {count} member(s) leave it and lose the entitlements it gave them.",
+		"fr": "Supprimer le groupe {name} ? Ses {count} membre(s) le quittent et perdent les habilitations qu'il leur donnait."
+	},
+	"accesses.entitlements": { "en": "Entitlements", "fr": "Habilitations" },
+	"accesses.entitlements_hint": {
+		"en": "The entitlements each group gives. A video or a book is shown to those holding every entitlement it needs.",
+		"fr": "Les habilitations que donne chaque groupe. Une vidéo ou un livre est montré à qui détient toutes celles qu'il demande."
+	},
+	"accesses.group": { "en": "Group", "fr": "Groupe" },
+	"accesses.save": { "en": "Save", "fr": "Enregistrer" },
+	"accesses.gives": { "en": "{group} gives {entitlement}", "fr": "{group} donne {entitlement}" },
+	"accesses.saved": {
+		"en": "Saved. The users' entitlements are being updated.",
+		"fr": "Enregistré. Les habilitations des utilisateurs sont en cours de mise à jour."
+	},
+	"copyright.not_entitled": {
+		"en": "None of your groups gives access to this copyright: you won't see this content once it is saved.",
+		"fr": "Aucun de vos groupes ne donne accès à ce droit d'auteur : vous ne verrez plus ce contenu une fois enregistré."
 	},
 	"users.status.registered": { "en": "Registered", "fr": "Inscrit" },
 	"users.status.invited": { "en": "Invitation pending", "fr": "Invitation en attente" },

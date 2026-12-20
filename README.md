@@ -705,7 +705,7 @@ database as failing otherwise.
 | 4 | v0.0.9, books | Books (`book`, `book_has_tags`, `book_annotation`, `book_comment`), `upload.kind` (`video`, `book`, `image`), the `book_mgmt` access (admins) and the `book_mgmt` and `content_mgmt` roles; down: the books are deleted, those users get `uploader` / `video_mgmt` |
 | 5 | full-text search | `book_page` (each page's text, sent by the browser; `book.text_pages`) and FTS5 indexes (trigram tokenizer) over it, the book annotations' quotes and notes and the techniques' comments, kept in step by triggers; the `year` tag bounded to 1950–2080 when it had no bounds and every stored year fits; down: the page text and the indexes go (the browser sends the text again), the bounds stay |
 | 6 | v0.0.13, proposals | The comments on book annotations removed (`book_comment` dropped, its rows and index with it); `proposed_by` / `proposed_at` on schools, categories, weapons, sections and techniques (entries proposed with "Other…", validated on the Options page); down: `book_comment` comes back empty, the proposal columns go (the entries stay, as ordinary ones) |
-| 7 | copyrights | The `copyright` table (`none`, `kanninkan`, `kacem_zoughari`, `standard`, with their translated names and descriptions), `video.copyright`, `video.url` (the external source) and `book.copyright`, required on every new upload; the existing videos and books get `kanninkan`; down: the table, the columns and their translations go |
+| 7 | copyrights, groups and entitlements | The `copyright` table (`none`, `kanninkan`, `kacem_zoughari`, `standard`, with their translated names and descriptions), `video.copyright`, `video.url` (the external source) and `book.copyright`, required on every new upload; the existing videos and books get `kanninkan`. Groups and entitlements: `entitlement` (one per copyright, its rule as JSON), `group` (seeded `senpai`: every entitlement; `kohai` and `guest`: `kanninkan` and `none`; no member), `user_has_group`, `group_has_entitlement`, and the computed `user_has_entitlement`, `video_entitlement`, `book_entitlement` (filled for the existing videos and books); the `user_mgmt` access is named "Accesses". Down: the tables, the columns and their translations go, groups and memberships included |
 
 Transactions: the API and the encoder write to the same file from two
 processes. Connections (`db.connect`) are in autocommit mode; every change of
@@ -1219,8 +1219,9 @@ browser's (scripts, the containers' own calls) and pass: the session cookie is
 `SameSite=Strict` anyway. Under a subfolder, the domain's other sites share the
 origin and pass too (see [Sharing the domain](#sharing-the-domain-subfolder)).
 
-Users are added by invitation, from **User Management** in the user menu
-(top right; only for roles with the `user_mgmt` access, i.e. admins):
+Users are added by invitation, from **Accesses** in the user menu
+(top right; only for roles with the `user_mgmt` access, i.e. admins; the former
+`/admin/users` address leads there):
 
 1. Enter a username, choose a role, click **Create**. The app shows an
    invitation link (`https://<host>/register#<token>`), valid for **one week**,
@@ -1248,6 +1249,33 @@ The **Role** column is a drop-down of every role: choosing another one saves it 
 user stays logged in, and the new role's accesses (menus, pages, API) apply from their next
 request (a page reload shows the new menus). Admins cannot reset, deactivate or delete their
 own account, nor change their own role (their row shows it as text).
+
+**Groups and entitlements: who sees which videos and books.** A role says what a user may *do*;
+their groups say what they may *see*. Each video and book falls under a copyright, and each
+copyright has an entitlement (`No copyright`, `Kanninkan`, `Kacem Zoughari`, `Standard`). A user
+holds the entitlements of all their groups, and sees a video (its segments, clips, thumbnails,
+the whole video) or a book (its PDF, pages, annotations, the notes about a technique, the
+search's hits in it) only when they hold every entitlement it needs. Everything else stays
+visible to everybody: the schools, sections and techniques, the comments, one's own uploads.
+**Nobody is above this, admins included**, and a user in no group sees no video and no book.
+New users and the users of an upgraded database are in no group: add them to one.
+
+- **Users**, column **Groups**: a drop-down of checkboxes; the change is saved when it closes
+  (a click outside, Escape, or the field again), and applies at the user's next request. The
+  mouse over the field, or the keyboard's focus on it, shows all the user's groups.
+- **Groups** (after the users): add one by name, remove one (after a confirmation: its members
+  leave it and lose what it gave them). Seeded: `senpai` (every entitlement), `kohai` and
+  `guest` (`Kanninkan` and `No copyright`), with nobody in them.
+- **Entitlements** (after the groups): a grid of groups (rows) and entitlements (columns).
+  **Save** keeps the ticked boxes, **Cancel** goes back to the saved ones; after a save,
+  everybody's entitlements are computed again in the background.
+
+Uploading under a copyright one is not entitled to is allowed (the form warns that the
+uploader won't see the result). What a user already saved on their device for offline use
+(clips, whole videos) stays usable after they lose access to it; the server refuses the rest.
+Each entitlement is a rule kept as JSON in the database (`{"copyright": ["kanninkan"]}`: the
+videos and books whose copyright is in the list); a video or book that no rule matches is
+visible to nobody.
 
 Roles and what they allow (accesses):
 
@@ -1327,7 +1355,7 @@ BibTeX converters and Pandoc), shown in the style of The Chicago Manual of Style
 (18th edition, notes and bibliography). Tags as for videos. **Upload** sends the PDF
 and its thumbnail (tus, resumable); the server publishes the book within seconds.
 
-**Options** (user menu, below User Management; `options` access, i.e. admins)
+**Options** (user menu, below Accesses; `options` access, i.e. admins)
 edits what the application offers to choose from, in collapsible sections.
 **Tags:** each tag's ID, its name in every language and its format: a **list**
 of values (each with an ID and a name in every language; the translation IDs
@@ -1774,7 +1802,8 @@ journalctl -t docker-videoninja-encoder -o cat | jq -c 'select(.video_id == 42)'
 `credentials.throttled`; `password.wrong`, `password.changed`, `totp.replaced`,
 `totp.undecryptable`; `user.invited`, `user.reset`, `user.deactivated`, `user.deleted`, `user.role_changed` (`role`,
 `previous_role`), `user.registered`,
-`invite.shown`; `access.denied`, `request.cross_site`, `comment.denied`, `book_annotation.denied`,
+`invite.shown`, `user.groups_changed` (`groups`, `previous_groups`), `group.created` (`group_name`), `group.deleted`
+(`group_name`, `members`), `group.entitlements_changed` (`added`, `removed`); `access.denied`, `request.cross_site`, `comment.denied`, `book_annotation.denied`,
 `upload.denied`; `upload.accepted`, `video.submitted`, `video.retried`,
 `video.deleted`, `book.submitted`, `book.deleted`, `book.edited`, `book_annotation.created`,
 `book_annotation.edited`, `book_annotation.deleted`, `annotations.saved`, `comment.created`, `comment.edited`,

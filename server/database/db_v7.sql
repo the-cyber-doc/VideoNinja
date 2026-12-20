@@ -493,3 +493,77 @@ CREATE TRIGGER IF NOT EXISTS "comment_fts_update" AFTER UPDATE OF "text" ON "com
 	INSERT INTO "comment_fts" ("comment_fts", "rowid", "text") VALUES ('delete', old."id", old."text");
 	INSERT INTO "comment_fts" ("rowid", "text") VALUES (new."id", new."text");
 END;
+
+-- Who may watch or read what. An entitlement's "rule" (JSON) names the videos and books that
+-- need it: every key must fit, e.g. {"copyright": ["kanninkan"]} = the copyright is one of
+-- those (app/domain/entitlements.py). A video or a book needs every entitlement whose rule
+-- matches it (none matches: nobody sees it); a user holds those of their groups.
+CREATE TABLE IF NOT EXISTS "entitlement" (
+	"id" VARCHAR NOT NULL UNIQUE,
+	"name" VARCHAR NOT NULL,
+	"rule" TEXT NOT NULL CHECK (json_valid("rule")),
+	"position" INTEGER NOT NULL,
+	PRIMARY KEY("id"),
+	FOREIGN KEY ("name") REFERENCES "translation"("id")
+	ON UPDATE NO ACTION ON DELETE NO ACTION
+);
+
+-- Groups of users, named by the admins (Accesses page): a name, not translated.
+CREATE TABLE IF NOT EXISTS "group" (
+	"id" INTEGER PRIMARY KEY AUTOINCREMENT,
+	"name" VARCHAR NOT NULL UNIQUE COLLATE NOCASE
+);
+
+CREATE TABLE IF NOT EXISTS "user_has_group" (
+	"user" INTEGER NOT NULL,
+	"group" INTEGER NOT NULL,
+	PRIMARY KEY("user", "group"),
+	FOREIGN KEY ("user") REFERENCES "user"("id")
+	ON UPDATE NO ACTION ON DELETE CASCADE,
+	FOREIGN KEY ("group") REFERENCES "group"("id")
+	ON UPDATE NO ACTION ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "user_has_group_group" ON "user_has_group" ("group");
+
+CREATE TABLE IF NOT EXISTS "group_has_entitlement" (
+	"group" INTEGER NOT NULL,
+	"entitlement" VARCHAR NOT NULL,
+	PRIMARY KEY("group", "entitlement"),
+	FOREIGN KEY ("group") REFERENCES "group"("id")
+	ON UPDATE NO ACTION ON DELETE CASCADE,
+	FOREIGN KEY ("entitlement") REFERENCES "entitlement"("id")
+	ON UPDATE NO ACTION ON DELETE NO ACTION
+);
+
+-- Computed (app/domain/entitlements.py), never edited by hand: what each user holds through
+-- their groups (read with the session: one query per request), and what each video and book
+-- needs (from the rules, at every upload and edit).
+CREATE TABLE IF NOT EXISTS "user_has_entitlement" (
+	"user" INTEGER NOT NULL,
+	"entitlement" VARCHAR NOT NULL,
+	PRIMARY KEY("user", "entitlement"),
+	FOREIGN KEY ("user") REFERENCES "user"("id")
+	ON UPDATE NO ACTION ON DELETE CASCADE,
+	FOREIGN KEY ("entitlement") REFERENCES "entitlement"("id")
+	ON UPDATE NO ACTION ON DELETE NO ACTION
+);
+
+CREATE TABLE IF NOT EXISTS "video_entitlement" (
+	"video" INTEGER NOT NULL,
+	"entitlement" VARCHAR NOT NULL,
+	PRIMARY KEY("video", "entitlement"),
+	FOREIGN KEY ("video") REFERENCES "video"("id")
+	ON UPDATE NO ACTION ON DELETE CASCADE,
+	FOREIGN KEY ("entitlement") REFERENCES "entitlement"("id")
+	ON UPDATE NO ACTION ON DELETE NO ACTION
+);
+
+CREATE TABLE IF NOT EXISTS "book_entitlement" (
+	"book" INTEGER NOT NULL,
+	"entitlement" VARCHAR NOT NULL,
+	PRIMARY KEY("book", "entitlement"),
+	FOREIGN KEY ("book") REFERENCES "book"("id")
+	ON UPDATE NO ACTION ON DELETE CASCADE,
+	FOREIGN KEY ("entitlement") REFERENCES "entitlement"("id")
+	ON UPDATE NO ACTION ON DELETE NO ACTION
+);

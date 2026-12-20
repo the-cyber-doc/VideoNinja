@@ -15,6 +15,8 @@ from app.domain import snapshot
 from .conftest import connect
 from .test_auth import login
 
+ALL = "kacem_zoughari,kanninkan,none,standard"  # the admin's entitlements (conftest: senpai), the manifest's key
+
 
 @pytest.fixture
 def logged_in(client, admin_secret):
@@ -41,7 +43,7 @@ def test_x_accel_redirect(logged_in, monkeypatch):
     assert "cache-control" not in r.headers  # set by nginx's internal location
     target = r.headers["x-accel-redirect"]
     version, manifest = snapshot.current()
-    name = manifest["catalog"]["en"]
+    name = manifest["catalog"][ALL]["en"]
     assert target == f"/protected-catalog/{version}/{name}"
     assert name.startswith("catalog.en.") and name.endswith(".json")
 
@@ -76,10 +78,10 @@ def test_change_makes_a_new_version(logged_in):
     add_school()
     version, manifest = snapshot.rebuild()
     assert version != old_version
-    assert manifest["catalog"]["en"] != old["catalog"]["en"]
+    assert manifest["catalog"][ALL]["en"] != old["catalog"][ALL]["en"]
     assert os.readlink(snapshot.catalog_dir() / "current") == f"versions/{version}"
     assert old_version in versions()  # kept for requests in flight
-    path = snapshot.catalog_dir() / "versions" / version / manifest["catalog"]["en"]
+    path = snapshot.catalog_dir() / "versions" / version / manifest["catalog"][ALL]["en"]
     assert json.loads(path.read_text())["schools"][-1]["id"] == "new_ryu"
 
 
@@ -100,7 +102,7 @@ def test_old_versions_pruned(logged_in):
 @pytest.mark.compress
 def test_precompressed(logged_in):
     version, manifest = snapshot.current()
-    path = snapshot.catalog_dir() / "versions" / version / manifest["catalog"]["en"]
+    path = snapshot.catalog_dir() / "versions" / version / manifest["catalog"][ALL]["en"]
     body = path.read_bytes()
     assert gzip.decompress(path.with_name(path.name + ".gz").read_bytes()) == body
     br = subprocess.run(["brotli", "-dc", f"{path}.br"], check=True, capture_output=True).stdout
@@ -152,7 +154,7 @@ def test_rebuild_after_write(monkeypatch):
 def test_catalogue_file_missing(logged_in, monkeypatch):
     """The current version's file gone between the lookup and the answer (deleted by
     hand, in development): 503, not a crash."""
-    monkeypatch.setattr(snapshot, "current", lambda: ("gone", {"catalog": {"en": "catalog.en.json"}}))
+    monkeypatch.setattr(snapshot, "current", lambda: ("gone", {"catalog": {ALL: {"en": "catalog.en.json"}}}))
     r = logged_in.get("/api/catalog")
     assert (r.status_code, r.json()["code"]) == (503, "catalog.unavailable")
 

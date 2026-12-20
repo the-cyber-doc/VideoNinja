@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { routeAccesses } from '../accesses';
 
 // The API is faked: these tests check the pages only, in Chromium and WebKit.
 const ADMIN = {
@@ -13,6 +14,7 @@ const USER = { username: 'kenji', name: null, role: 'user', role_name: 'User', a
 async function loggedInAs(page: Page, user: object) {
 	await page.route('/api/setup/status', (r) => r.fulfill({ json: { initialized: true } }));
 	await page.route('/api/auth/me', (r) => r.fulfill({ json: user }));
+	await routeAccesses(page);
 }
 
 test('menu without user management access', async ({ page }) => {
@@ -43,14 +45,14 @@ test('menu with user management access', async ({ page }) => {
 	await loggedInAs(page, ADMIN);
 	await page.goto('/');
 	await page.getByRole('button', { name: 'User menu' }).click();
-	await expect(page.getByRole('menuitem')).toHaveText(['Profile', 'User Management', 'About', 'Log out']);
+	await expect(page.getByRole('menuitem')).toHaveText(['Profile', 'Accesses', 'About', 'Log out']);
 });
 
-test('menu with the options access: Options below User Management', async ({ page }) => {
+test('menu with the options access: Options below Accesses', async ({ page }) => {
 	await loggedInAs(page, { ...ADMIN, access: ['segment', 'user_mgmt', 'options'] });
 	await page.goto('/');
 	await page.getByRole('button', { name: 'User menu' }).click();
-	await expect(page.getByRole('menuitem')).toHaveText(['Profile', 'User Management', 'Options', 'About', 'Log out']);
+	await expect(page.getByRole('menuitem')).toHaveText(['Profile', 'Accesses', 'Options', 'About', 'Log out']);
 });
 
 test('About: the app, its version and build, the database version, links and copyright', async ({ page }) => {
@@ -103,18 +105,18 @@ test('About offline: the database version is unknown, the rest is there', async 
 	await expect(page.getByRole('link', { name: 'Source code on GitHub' })).toBeVisible();
 });
 
-test('user management page is not reachable without access, not even for a moment', async ({ page }) => {
+test('the Accesses page is not reachable without access, not even for a moment', async ({ page }) => {
 	await loggedInAs(page, USER);
 	let listed = false; // the page's API calls: never made without the access
 	await page.route('/api/admin/**', (r) => ((listed = true), r.fulfill({ json: [] })));
 	// Records whether the page's heading ever appears, before the redirect.
 	await page.addInitScript(() => {
-		const seen = () => [...document.querySelectorAll('h1')].some((h) => h.textContent === 'User Management');
+		const seen = () => [...document.querySelectorAll('h1')].some((h) => h.textContent === 'Accesses');
 		new MutationObserver(() => {
 			if (seen()) (window as unknown as { flashed: boolean }).flashed = true;
 		}).observe(document, { childList: true, subtree: true });
 	});
-	await page.goto('/admin/users');
+	await page.goto('/accesses');
 	await expect(page).toHaveURL('/');
 	expect(await page.evaluate(() => (window as unknown as { flashed?: boolean }).flashed ?? false)).toBe(false);
 	expect(listed).toBe(false);
@@ -127,9 +129,9 @@ test('user list: the role names follow the language (translated by the server)',
 		r.fulfill({ json: [{ id: 'user', name: NAMES[r.request().headers()['accept-language']] }] })
 	);
 	await page.route('/api/admin/users', (r) =>
-		r.fulfill({ json: [{ id: 2, username: 'kenji', name: null, role: 'user', status: 'registered' }] })
+		r.fulfill({ json: [{ id: 2, username: 'kenji', name: null, role: 'user', groups: [], status: 'registered' }] })
 	);
-	await page.goto('/admin/users');
+	await page.goto('/accesses');
 	const row = page.getByRole('row', { name: /kenji/ });
 	await expect(row).toContainText('User');
 	await page.getByRole('button', { name: 'Language: English' }).click();
@@ -150,15 +152,15 @@ test('user list: status icons and actions', async ({ page }) => {
 	await page.route('/api/admin/users', (r) =>
 		r.fulfill({
 			json: [
-				{ id: 1, username: 'admin', name: 'Sensei', role: 'admin', status: 'registered' },
-				{ id: 2, username: 'hana', name: 'Hana', role: 'user', status: 'registered' },
-				{ id: 3, username: 'kenji', name: null, role: 'user', status: 'invited' },
-				{ id: 4, username: 'taro', name: null, role: 'user', status: 'expired' },
-				{ id: 5, username: 'jiro', name: null, role: 'user', status: 'deactivated' }
+				{ id: 1, username: 'admin', name: 'Sensei', role: 'admin', groups: [], status: 'registered' },
+				{ id: 2, username: 'hana', name: 'Hana', role: 'user', groups: [], status: 'registered' },
+				{ id: 3, username: 'kenji', name: null, role: 'user', groups: [], status: 'invited' },
+				{ id: 4, username: 'taro', name: null, role: 'user', groups: [], status: 'expired' },
+				{ id: 5, username: 'jiro', name: null, role: 'user', groups: [], status: 'deactivated' }
 			]
 		})
 	);
-	await page.goto('/admin/users');
+	await page.goto('/accesses');
 
 	const row = (name: string) => page.getByRole('row', { name: new RegExp(name) });
 	const cell = (name: string) => row(name).getByRole('cell').first();
@@ -167,7 +169,7 @@ test('user list: status icons and actions', async ({ page }) => {
 	await expect(cell('hana')).toHaveAttribute('title', 'Registered');
 	await expect(cell('hana').locator('svg')).toHaveCount(1);
 	await expect(row('hana').getByRole('button', { name: 'Reset account' })).toHaveAttribute('title', 'Reset account');
-	await expect(row('admin').getByRole('button')).toHaveCount(0);
+	await expect(row('admin').getByRole('button')).toHaveText(['No group']); // only one's own groups
 
 	// Invited: no icon + copy link.
 	await expect(cell('kenji').locator('svg')).toHaveCount(0);
@@ -176,7 +178,7 @@ test('user list: status icons and actions', async ({ page }) => {
 		'Copy invite link'
 	);
 	await expect(row('kenji').getByRole('button', { name: 'Reset account' })).toHaveCount(0);
-	await expect(row('kenji').getByRole('button')).toHaveCount(3); // copy, deactivate, delete
+	await expect(row('kenji').getByRole('button')).toHaveCount(4); // groups, copy, deactivate, delete
 
 	// Every other user: deactivate and delete too; deactivated: reactivate (a new link) instead.
 	for (const name of ['hana', 'taro']) {
@@ -213,8 +215,8 @@ test('user list: status icons and actions', async ({ page }) => {
 test('user list: deactivate, reactivate and delete, after confirming', async ({ page }) => {
 	await loggedInAs(page, ADMIN);
 	let users = [
-		{ id: 2, username: 'hana', name: 'Hana', role: 'user', status: 'registered' },
-		{ id: 3, username: 'kenji', name: null, role: 'user', status: 'registered' }
+		{ id: 2, username: 'hana', name: 'Hana', role: 'user', groups: [], status: 'registered' },
+		{ id: 3, username: 'kenji', name: null, role: 'user', groups: [], status: 'registered' }
 	];
 	const sent: string[] = [];
 	await page.route('/api/admin/roles', (r) => r.fulfill({ json: [{ id: 'user', name: 'User' }] }));
@@ -239,7 +241,7 @@ test('user list: deactivate, reactivate and delete, after confirming', async ({ 
 	const dialogs: string[] = [];
 	let accept = false;
 	page.on('dialog', (d) => (dialogs.push(d.message()), accept ? d.accept() : d.dismiss()));
-	await page.goto('/admin/users');
+	await page.goto('/accesses');
 	const row = (name: string) => page.getByRole('row', { name: new RegExp(name) });
 
 	// Cancelled: nothing sent.
@@ -273,8 +275,8 @@ test('user list: a role changed from its drop-down (every role); one’s own rol
 		{ id: 'user', name: 'User' }
 	];
 	let users = [
-		{ id: 1, username: 'admin', name: 'Sensei', role: 'admin', status: 'registered' },
-		{ id: 2, username: 'hana', name: 'Hana', role: 'user', status: 'registered' }
+		{ id: 1, username: 'admin', name: 'Sensei', role: 'admin', groups: [], status: 'registered' },
+		{ id: 2, username: 'hana', name: 'Hana', role: 'user', groups: [], status: 'registered' }
 	];
 	const sent: { method: string; path: string; body: unknown }[] = [];
 	let refuse = false;
@@ -292,7 +294,7 @@ test('user list: a role changed from its drop-down (every role); one’s own rol
 		users = users.map((u) => (u.id === 2 ? { ...u, role: body.role } : u));
 		return r.fulfill({ status: 204 });
 	});
-	await page.goto('/admin/users');
+	await page.goto('/accesses');
 	const row = (name: string) => page.getByRole('row', { name: new RegExp(name) });
 
 	// One's own role: shown, never a drop-down (the server refuses it anyway).
@@ -324,9 +326,9 @@ test('user list in French: the new actions', async ({ page }) => {
 	await loggedInAs(page, ADMIN);
 	await page.route('/api/admin/roles', (r) => r.fulfill({ json: [{ id: 'user', name: 'Utilisateur' }] }));
 	await page.route('/api/admin/users', (r) =>
-		r.fulfill({ json: [{ id: 5, username: 'jiro', name: null, role: 'user', status: 'deactivated' }] })
+		r.fulfill({ json: [{ id: 5, username: 'jiro', name: null, role: 'user', groups: [], status: 'deactivated' }] })
 	);
-	await page.goto('/admin/users');
+	await page.goto('/accesses');
 	const row = page.getByRole('row', { name: /jiro/ });
 	await expect(row.getByRole('cell').first()).toHaveAttribute('title', 'Désactivé');
 	await expect(row.getByRole('button', { name: "Réactiver (nouveau lien d'invitation)" })).toBeVisible();

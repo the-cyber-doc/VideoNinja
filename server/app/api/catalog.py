@@ -20,14 +20,19 @@ internal_router = APIRouter(prefix="/internal", tags=["internal"])
 
 @router.get("/catalog")
 def get_catalog(
-    _: User = Depends(current_user),
+    user: User = Depends(current_user),
     lang: str = Depends(i18n.language),
 ) -> Response:
-    """The catalogue file of the request's language. Behind nginx: an empty answer
-    with X-Accel-Redirect; nginx serves the file, its .br/.gz variant, ETag and
-    Cache-Control (the app sends none)."""
+    """The catalogue file of the request's language and of the user's entitlements (the
+    segments they may watch). Behind nginx: an empty answer with X-Accel-Redirect; nginx
+    serves the file, its .br/.gz variant, ETag and Cache-Control (the app sends none)."""
+    key = snapshot.set_key(user.entitlements)
     version, manifest = snapshot.current() or snapshot.rebuild()
-    name = manifest["catalog"][lang]
+    if key not in manifest["catalog"]:  # a set just held (its rebuild still scheduled)
+        version, manifest = snapshot.rebuild()
+    if key not in manifest["catalog"]:  # held no longer (groups changed meanwhile): nothing
+        raise ApiError("catalog.unavailable")
+    name = manifest["catalog"][key][lang]
     if settings.current().x_accel:
         return Response(headers={"X-Accel-Redirect": f"{snapshot.INTERNAL_PREFIX}/{version}/{name}"})
     path = snapshot.catalog_dir() / "versions" / version / name

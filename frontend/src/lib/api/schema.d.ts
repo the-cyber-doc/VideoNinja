@@ -21,6 +21,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Entitlements
+         * @description Every entitlement in its order, named in the request's language.
+         */
+        get: operations["list_entitlements_api_admin_entitlements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/group-entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Matrix
+         * @description Which entitlements each group gives: every group, by ID.
+         */
+        get: operations["get_matrix_api_admin_group_entitlements_get"];
+        /**
+         * Save Matrix
+         * @description The whole matrix replaced (a group left out gives none); then everybody's entitlements
+         *     are computed again, in the background.
+         */
+        put: operations["save_matrix_api_admin_group_entitlements_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Groups
+         * @description Every group by name, with its number of members.
+         */
+        get: operations["list_groups_api_admin_groups_get"];
+        put?: never;
+        /**
+         * Create Group
+         * @description A new group, without members nor entitlements. Names are unique, case ignored.
+         */
+        post: operations["create_group_api_admin_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Group
+         * @description The group, its memberships and its entitlements; its members' entitlements are computed again.
+         */
+        delete: operations["delete_group_api_admin_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/proposals": {
         parameters: {
             query?: never;
@@ -233,6 +322,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/{user_id}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set User Groups
+         * @description The groups the user is a member of (all of them: the others are left); their
+         *     entitlements are computed again. One's own included: nobody is above the entitlements.
+         */
+        put: operations["set_user_groups_api_admin_users__user_id__groups_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users/{user_id}/invite": {
         parameters: {
             query?: never;
@@ -288,7 +398,7 @@ export interface paths {
          * Set Role
          * @description Give the user another role. Their sessions stay: a session reads its user's role on
          *     every request, so the new accesses apply at their next one. Never one's own (an admin
-         *     would lose User Management).
+         *     would lose the Accesses page).
          */
         put: operations["set_role_api_admin_users__user_id__role_put"];
         post?: never;
@@ -396,7 +506,8 @@ export interface paths {
         };
         /**
          * List Books
-         * @description Every book (queued, failed, published) with its reference and tags, newest upload first.
+         * @description Every book (queued, failed, published) `me` may read, with its reference and tags, newest
+         *     upload first.
          */
         get: operations["list_books_api_books_get"];
         put?: never;
@@ -440,7 +551,7 @@ export interface paths {
         };
         /**
          * Get Book
-         * @description One book (any status), as the list has it.
+         * @description One book (any status) `me` may read, as the list has it.
          */
         get: operations["get_book_api_books__book_id__get"];
         /**
@@ -532,9 +643,9 @@ export interface paths {
         };
         /**
          * Get Catalog
-         * @description The catalogue file of the request's language. Behind nginx: an empty answer
-         *     with X-Accel-Redirect; nginx serves the file, its .br/.gz variant, ETag and
-         *     Cache-Control (the app sends none).
+         * @description The catalogue file of the request's language and of the user's entitlements (the
+         *     segments they may watch). Behind nginx: an empty answer with X-Accel-Redirect; nginx
+         *     serves the file, its .br/.gz variant, ETag and Cache-Control (the app sends none).
          */
         get: operations["get_catalog_api_catalog_get"];
         put?: never;
@@ -1000,7 +1111,7 @@ export interface paths {
         };
         /**
          * List Videos
-         * @description Every published video with its tags, newest upload first.
+         * @description Every published video `me` may watch, with its tags, newest upload first.
          */
         get: operations["list_videos_api_videos_get"];
         put?: never;
@@ -1583,6 +1694,8 @@ export interface components {
         Copyright: {
             /** Description */
             description: string;
+            /** Entitled */
+            entitled: boolean;
             /** Id */
             id: string;
             /** Name */
@@ -1628,6 +1741,13 @@ export interface components {
             /** Date-Parts */
             "date-parts": number[][];
         };
+        /** EntitlementOut */
+        EntitlementOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** EntryEdit */
         EntryEdit: {
             /**
@@ -1653,6 +1773,30 @@ export interface components {
         ExistsOut: {
             /** Exists */
             exists: boolean;
+        };
+        /** GroupEntitlements */
+        GroupEntitlements: {
+            /**
+             * Entitlements
+             * @default []
+             */
+            entitlements: string[];
+            /** Group */
+            group: number;
+        };
+        /** GroupIn */
+        GroupIn: {
+            /** Name */
+            name: string;
+        };
+        /** GroupOut */
+        GroupOut: {
+            /** Id */
+            id: number;
+            /** Members */
+            members: number;
+            /** Name */
+            name: string;
         };
         /** HealthOut */
         HealthOut: {
@@ -2240,6 +2384,11 @@ export interface components {
             /** Uploaded At */
             uploaded_at: string;
         };
+        /** UserGroupsIn */
+        UserGroupsIn: {
+            /** Groups */
+            groups: number[];
+        };
         /** UserOut */
         UserOut: {
             /** Access */
@@ -2255,6 +2404,8 @@ export interface components {
         };
         /** UserRow */
         UserRow: {
+            /** Groups */
+            groups: number[];
             /** Id */
             id: number;
             /** Name */
@@ -2320,6 +2471,199 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AboutOut"];
                 };
+            };
+            /** @description An error (core/errors.py: ERRORS) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_entitlements_api_admin_entitlements_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "time-zone"?: string | null;
+                "accept-language"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntitlementOut"][];
+                };
+            };
+            /** @description An error (core/errors.py: ERRORS) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_matrix_api_admin_group_entitlements_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "time-zone"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupEntitlements"][];
+                };
+            };
+            /** @description An error (core/errors.py: ERRORS) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    save_matrix_api_admin_group_entitlements_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "time-zone"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupEntitlements"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error (core/errors.py: ERRORS) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_groups_api_admin_groups_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "time-zone"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"][];
+                };
+            };
+            /** @description An error (core/errors.py: ERRORS) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_group_api_admin_groups_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "time-zone"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"];
+                };
+            };
+            /** @description An error (core/errors.py: ERRORS) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_group_api_admin_groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "time-zone"?: string | null;
+            };
+            path: {
+                group_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An error (core/errors.py: ERRORS) */
             default: {
@@ -2779,6 +3123,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An error (core/errors.py: ERRORS) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    set_user_groups_api_admin_users__user_id__groups_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "time-zone"?: string | null;
+            };
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserGroupsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

@@ -742,6 +742,36 @@ for (const [device, use] of DEVICES) {
 	});
 }
 
+test('a copyright the uploader is not entitled to: allowed, with a warning', async ({ page }) => {
+	await setup(page);
+	await routeCopyrights(page, ['standard']); // the user's groups give no access to it
+	await openClip(page);
+	const select = copyrightSelect(details(page));
+	const warning = details(page).getByText(
+		"None of your groups gives access to this copyright: you won't see this content once it is saved."
+	);
+	await select.selectOption({ label: 'Standard' });
+	await expect(warning).toBeVisible();
+	await expect(warning).toHaveRole('status');
+	await select.selectOption({ label: 'Kanninkan' });
+	await expect(warning).toHaveCount(0);
+});
+
+test('the warning in French', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('lang', 'fr'));
+	await setup(page);
+	await routeCopyrights(page, ['none']);
+	await page.goto('/upload');
+	await page.getByLabel('Fichier vidéo').setInputFiles(CLIP);
+	const section = page.getByRole('region', { name: 'Détails de la vidéo' });
+	await copyrightSelect(section, 'Droit d’auteur').selectOption('none');
+	await expect(
+		section.getByText(
+			"Aucun de vos groupes ne donne accès à ce droit d'auteur : vous ne verrez plus ce contenu une fois enregistré."
+		)
+	).toBeVisible();
+});
+
 test('video details in French: the choices and the tips translated', async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem('lang', 'fr'));
 	await setup(page);

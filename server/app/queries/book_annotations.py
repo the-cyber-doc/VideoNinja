@@ -1,7 +1,9 @@
 """Annotations of books' pages: listed, written, their crop pictures (published by the encoder)."""
 
+import json
 import sqlite3
 
+from .entitlements import READABLE
 from .rows import inserted, one
 from .users import DELETED_USER_ID
 
@@ -117,20 +119,24 @@ def image_of(con: sqlite3.Connection, annotation_id: int) -> sqlite3.Row | None:
     """An annotation's crop and its book's folder, for /media (published books only)."""
     return one(
         con.execute(
-            'SELECT b."sha256sum", a."image" FROM "book_annotation" a JOIN "book" b ON b."id" = a."book"'
+            'SELECT a."book", b."sha256sum", a."image" FROM "book_annotation" a JOIN "book" b ON b."id" = a."book"'
             ' WHERE a."id" = ? AND b."status" = \'published\'',
             (annotation_id,),
         )
     )
 
 
-def technique_notes(con: sqlite3.Connection, technique_id: str, me: int) -> list[sqlite3.Row]:
-    """The annotations about a technique, in published books only, with their book's
-    reference: by book (newest upload first), then page."""
+# The book may be read with the entitlements held (a JSON array parameter).
+_READABLE = READABLE
+
+
+def technique_notes(con: sqlite3.Connection, technique_id: str, me: int, held: list[str]) -> list[sqlite3.Row]:
+    """The annotations about a technique, in published books the entitlements held let one
+    read, with their book's reference: by book (newest upload first), then page."""
     return con.execute(
         f'SELECT {_COLUMNS}, b."reference", b."original_filename"'  # nosec B608 - constant columns
         f' {_FROM} JOIN "book" b ON b."id" = a."book"'
-        ' WHERE a."technique" = ? AND b."status" = \'published\''
+        f' WHERE a."technique" = ? AND b."status" = \'published\' AND {_READABLE}'
         ' ORDER BY datetime(b."uploaded_at") DESC, b."id" DESC, a."page", a."id"',
-        (me, DELETED_USER_ID, technique_id),
+        (me, DELETED_USER_ID, technique_id, json.dumps(held)),
     ).fetchall()

@@ -7,8 +7,9 @@ import pyotp
 import pytest
 from fastapi.testclient import TestClient
 
+from app import queries
 from app.core import clock, db
-from app.domain import snapshot, throttle
+from app.domain import entitlements, snapshot, throttle
 from app.main import app
 
 PASSWORD = "correct horse battery"
@@ -21,6 +22,17 @@ def connect() -> sqlite3.Connection:
     con = sqlite3.connect(db.db_path())
     _connections.append(con)
     return con
+
+
+def entitle_content(con: sqlite3.Connection) -> None:
+    """Videos and books a test wrote by SQL: those without a copyright get "kanninkan", and all
+    of them the entitlements their copyright needs (the app computes them at each write)."""
+    for table in ("video", "book"):
+        con.execute(f'UPDATE "{table}" SET "copyright" = \'kanninkan\' WHERE "copyright" IS NULL')
+        con.execute(
+            f'INSERT OR IGNORE INTO "{table}_entitlement" SELECT x."id", e."id" FROM "{table}" x'
+            ' JOIN "entitlement" e WHERE x."copyright" IN (SELECT "value" FROM json_each(e."rule", \'$.copyright\'))'
+        )
 
 
 @pytest.fixture(autouse=True)
@@ -51,6 +63,27 @@ def no_throttle_carried_over():
     throttle.reset()
     yield
     throttle.reset()
+
+
+@pytest.fixture(autouse=True)
+def every_entitlement(request, monkeypatch):
+    """Users see only what their groups' entitlements allow, and a new user is in no group: the
+    tests written before entitlements (and those not about them) put every user the app makes
+    into the seeded group "senpai" (every entitlement). Tests marked `ungrouped` don't."""
+    if request.node.get_closest_marker("ungrouped"):
+        yield
+        return
+    insert_user = queries.users.insert_user
+
+    def insert_in_senpai(con: sqlite3.Connection, *args: object, **kwargs: object) -> int:
+        user_id = insert_user(con, *args, **kwargs)  # type: ignore[arg-type]
+        con.execute('INSERT INTO "user_has_group" SELECT ?, "id" FROM "group" WHERE "name" = \'senpai\'', (user_id,))
+        queries.entitlements.recompute_users(con, [user_id])
+        return user_id
+
+    monkeypatch.setattr(queries.users, "insert_user", insert_in_senpai)
+    yield
+    entitlements.flush()
 
 
 @pytest.fixture(autouse=True)

@@ -17,7 +17,7 @@ from .. import queries
 from ..core import clock, db, limits, settings
 from ..core.errors import ApiError
 from ..core.validation import RULES, field
-from ..domain import audit, copyrights, segments, tusd
+from ..domain import audit, copyrights, entitlements, segments, tusd
 from ..domain.copyrights import CopyrightId, SourceUrl
 from ..domain.segments import SegmentIn, TagIn
 from ..queries.users import User
@@ -125,6 +125,7 @@ def submit(
             body.copyright,
             body.url,
         )
+        entitlements.entitle_video(con, video_id)  # who may watch it, from its copyright
         for tag in body.tags:
             queries.videos.insert_video_tag(con, video_id, tag.id, tag.value)
         for segment in body.segments:

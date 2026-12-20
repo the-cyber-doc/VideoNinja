@@ -25,6 +25,8 @@ const STACK_VIDEOS = 'videos.spec.ts';
 // tests/stack: the search last (project "search"): it adds a video and a book, which the others'
 // exact lists must not see; it finds theirs too.
 const STACK_SEARCH = 'search.spec.ts';
+// tests/stack: the entitlements after everything (it gives the others' videos and books other copyrights).
+const STACK_ENTITLEMENTS = 'entitlements.spec.ts';
 const STACK_PROJECTS = [
 	{
 		name: 'e2e',
@@ -54,7 +56,7 @@ const STACK_PROJECTS = [
 	{
 		name: 'stack',
 		testDir: 'tests/stack',
-		testIgnore: [STACK_VIDEOS, STACK_SEARCH],
+		testIgnore: [STACK_VIDEOS, STACK_SEARCH, STACK_ENTITLEMENTS],
 		use: { ...devices['Desktop Chrome'], baseURL: STACK },
 		// The admin account the e2e tests created (.e2e/admin.json); after the Options tests,
 		// whose logins its last tests would otherwise rate-limit.
@@ -67,6 +69,14 @@ const STACK_PROJECTS = [
 		testMatch: STACK_SEARCH,
 		use: { ...devices['Desktop Chrome'], baseURL: STACK },
 		dependencies: ['e2e', 'options', 'videos', 'stack'],
+		retries: 0
+	},
+	{
+		name: 'entitlements',
+		testDir: 'tests/stack',
+		testMatch: STACK_ENTITLEMENTS,
+		use: { ...devices['Desktop Chrome'], baseURL: STACK },
+		dependencies: ['e2e', 'options', 'videos', 'stack', 'search'],
 		retries: 0
 	}
 ];

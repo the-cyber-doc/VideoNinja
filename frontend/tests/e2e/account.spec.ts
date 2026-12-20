@@ -103,10 +103,10 @@ test('log in, then log out from the user menu', async ({ page }) => {
 	await expect(page).toHaveURL('login');
 });
 
-test('user menu: Profile first, User Management and Options for admins, About, Log out last', async ({ page }) => {
+test('user menu: Profile first, Accesses and Options for admins, About, Log out last', async ({ page }) => {
 	await logIn(page);
 	const menu = await openMenu(page);
-	await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'User Management', 'Options', 'About', 'Log out']);
+	await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Accesses', 'Options', 'About', 'Log out']);
 	await page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
 });
@@ -170,10 +170,44 @@ test('profile: replace the authenticator', async ({ page }) => {
 	await logIn(page);
 });
 
+test('accesses: nobody in a group at first; the admin joins senpai (every entitlement)', async ({ page }) => {
+	await logIn(page);
+	await (await openMenu(page)).getByRole('menuitem', { name: 'Accesses' }).click();
+	await expect(page).toHaveURL('accesses');
+	// The seeded groups and what they give; no member.
+	const groups = page.getByRole('region', { name: 'Groups' });
+	await expect(groups.getByRole('listitem')).toHaveText([
+		/^guest\s*0 member/,
+		/^kohai\s*0 member/,
+		/^senpai\s*0 member/
+	]);
+	const matrix = page.getByRole('region', { name: 'Entitlements' });
+	for (const [group, given] of [
+		['senpai', [true, true, true, true]],
+		['kohai', [true, true, false, false]],
+		['guest', [true, true, false, false]]
+	] as const) {
+		const boxes = matrix.getByRole('row', { name: new RegExp(`^${group}`) }).getByRole('checkbox');
+		for (const [i, checked] of given.entries()) await expect(boxes.nth(i)).toBeChecked({ checked });
+	}
+	const mine = page.getByRole('button', { name: `Groups of ${admin.username}` });
+	await expect(mine).toHaveText('No group');
+	await mine.click();
+	await page
+		.getByRole('group', { name: `Groups of ${admin.username}` })
+		.getByRole('checkbox', { name: 'senpai' })
+		.check();
+	await page.keyboard.press('Escape');
+	await expect(mine).toHaveText('senpai');
+	await expect(groups.getByRole('listitem').last()).toHaveText(/^senpai\s*1 member/);
+	await page.reload();
+	await expect(mine).toHaveText('senpai');
+});
+
 test('user management: create a user and get the invitation link', async ({ page, baseURL }) => {
 	await logIn(page);
-	await (await openMenu(page)).getByRole('menuitem', { name: 'User Management' }).click();
-	await expect(page).toHaveURL('admin/users');
+	await (await openMenu(page)).getByRole('menuitem', { name: 'Accesses' }).click();
+	await expect(page).toHaveURL('accesses');
 
 	await page.getByLabel('Username').fill(kenji.username);
 	await page.getByLabel('Role').selectOption({ label: 'User' });
@@ -219,7 +253,7 @@ test('a user without user management access sees no menu entry and gets 403', as
 	const menu = await openMenu(page);
 	await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'About', 'Log out']);
 
-	await page.goto('admin/users');
+	await page.goto('accesses');
 	await expect(page).toHaveURL('./');
 	expect((await page.request.get('api/admin/users')).status()).toBe(403);
 	expect((await page.request.post('api/admin/users', { data: { username: 'evil', role: 'admin' } })).status()).toBe(
@@ -240,7 +274,7 @@ test('user management: another role from the drop-down, applied at the user’s 
 	expect((await theirs.request.get('api/uploads/limits')).status()).toBe(403);
 
 	await logIn(page);
-	await page.goto('admin/users');
+	await page.goto('accesses');
 	await expect(page.getByRole('row', { name: /admin/ }).getByRole('combobox')).toHaveCount(0); // not one's own
 	const role = page.getByRole('row', { name: /kenji/ }).getByRole('combobox', { name: 'Role of kenji' });
 	await expect(role).toHaveValue('user');
@@ -261,11 +295,13 @@ test('user management: another role from the drop-down, applied at the user’s 
 
 test('user management: reset a registered account', async ({ page }) => {
 	await logIn(page);
-	await page.goto('admin/users');
+	await page.goto('accesses');
 	const row = page.getByRole('row', { name: /kenji/ });
 	await expect(row).toContainText('Registered');
-	// Own account: no reset button.
-	await expect(page.getByRole('row', { name: /admin/ }).getByRole('button')).toHaveCount(0);
+	// Own account: no reset button; only its groups.
+	const own = page.getByRole('row', { name: /admin/ }).getByRole('button');
+	await expect(own).toHaveCount(1);
+	await expect(own).toHaveAccessibleName(/^Groups of /);
 
 	page.once('dialog', (dialog) => dialog.accept());
 	await row.getByRole('button', { name: 'Reset account' }).click();
@@ -331,7 +367,7 @@ async function kenjiRegistered(page: Page, browser: Browser, baseURL?: string): 
 test('user management: deactivate a user, then reactivate them', async ({ page, browser, baseURL }) => {
 	page.on('dialog', (d) => d.accept());
 	await logIn(page);
-	await page.goto('admin/users');
+	await page.goto('accesses');
 	const kenjiPage = await kenjiRegistered(page, browser, baseURL);
 	await page.reload();
 	const row = page.getByRole('row', { name: /kenji/ });
@@ -361,7 +397,7 @@ test('user management: deactivate a user, then reactivate them', async ({ page, 
 test('user management: delete a user, their comments kept', async ({ page, browser, baseURL }) => {
 	page.on('dialog', (d) => d.accept());
 	await logIn(page);
-	await page.goto('admin/users');
+	await page.goto('accesses');
 	// Back to an invitation (the previous test left kenji registered), then registered again.
 	await page.getByRole('row', { name: /kenji/ }).getByRole('button', { name: 'Reset account' }).click();
 	const kenjiPage = await kenjiRegistered(page, browser, baseURL);

@@ -3,7 +3,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { Copyright } from '../src/lib/api/types';
 
-export const COPYRIGHTS: Record<'en' | 'fr', Copyright[]> = {
+const DESCRIBED: Record<'en' | 'fr', Omit<Copyright, 'entitled'>[]> = {
 	en: [
 		{ id: 'none', name: 'No copyright', description: 'Any publicly available content regardless of its origin.' },
 		{
@@ -34,11 +34,22 @@ export const COPYRIGHTS: Record<'en' | 'fr', Copyright[]> = {
 		{ id: 'standard', name: 'Standard', description: 'Tout autre contenu protégé par le droit d’auteur.' }
 	]
 };
+/** Every one entitled (the user's groups give access to all of them), unless a test says otherwise. */
+export const COPYRIGHTS: Record<'en' | 'fr', Copyright[]> = {
+	en: DESCRIBED.en.map((c) => ({ ...c, entitled: true })),
+	fr: DESCRIBED.fr.map((c) => ({ ...c, entitled: true }))
+};
 
-/** /api/copyrights answered in the request's language. */
-export const routeCopyrights = (page: Page) =>
+/** /api/copyrights answered in the request's language; those `hidden` not entitled (the user's groups
+ * give no access to what falls under them). */
+export const routeCopyrights = (page: Page, hidden: string[] = []) =>
 	page.route('/api/copyrights', (r) =>
-		r.fulfill({ json: COPYRIGHTS[r.request().headers()['accept-language'] === 'fr' ? 'fr' : 'en'] })
+		r.fulfill({
+			json: COPYRIGHTS[r.request().headers()['accept-language'] === 'fr' ? 'fr' : 'en'].map((c) => ({
+				...c,
+				entitled: !hidden.includes(c.id)
+			}))
+		})
 	);
 
 /** The copyright select inside `scope` (its label, exact: the tip's button is "About: Copyright"). */

@@ -4,7 +4,11 @@ VIDEONINJA_CATALOG_DIR (default: "catalog" next to the database; in Docker
 /srv/catalog, a volume mounted read-only into nginx):
 
     versions/<version>/catalog.<lang>.<hash>.json   + .br (brotli -q 11) and .gz (Zopfli)
-    versions/<version>/manifest.json                {"catalog": {"<lang>": "<file name>"}}
+    versions/<version>/manifest.json                {"catalog": {"<set>": {"<lang>": "<file name>"}}}
+
+One file per language and per set of entitlements users hold (<set>: their IDs, sorted, joined
+by ","; "" = none: the structure without any segment): a user gets the file of their own set
+(domain/catalog.py). Files with the same content are written once (the hash names them).
     current -> versions/<version>                   swapped atomically
 
 A version is complete before `current` points to it and never changes after.
@@ -27,9 +31,11 @@ import shutil
 import sqlite3
 import threading
 import time
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from .. import queries
 from ..core import db, i18n, procs, settings
 from . import catalog
 
@@ -74,13 +80,22 @@ def _compress(path: Path) -> None:
             raise RuntimeError(f"{tool} failed: {result.stderr.strip()[-500:]}")
 
 
-def _files(con: sqlite3.Connection) -> dict[str, tuple[str, bytes]]:
-    """{lang: (file name, content)} of every catalogue file."""
-    out = {}
-    for lang in i18n.LANGS:
-        body = json.dumps(catalog.build(con, lang), ensure_ascii=False, separators=(",", ":")).encode()
-        out[lang] = (f"catalog.{lang}.{hashlib.sha256(body).hexdigest()[:16]}.json", body)
-    return out
+def set_key(held: Iterable[str]) -> str:
+    """A set of entitlements' name in the manifest."""
+    return ",".join(sorted(held))
+
+
+def _files(con: sqlite3.Connection) -> tuple[dict[str, dict[str, str]], dict[str, bytes]]:
+    """The manifest's {set: {lang: file name}} and {file name: content} of every catalogue file."""
+    names: dict[str, dict[str, str]] = {}
+    bodies: dict[str, bytes] = {}
+    for held in queries.entitlements.held_sets(con):
+        for lang in i18n.LANGS:
+            body = json.dumps(catalog.build(con, lang, held), ensure_ascii=False, separators=(",", ":")).encode()
+            name = f"catalog.{lang}.{hashlib.sha256(body).hexdigest()[:16]}.json"
+            names.setdefault(set_key(held), {})[lang] = name
+            bodies[name] = body
+    return names, bodies
 
 
 def _prune(versions: Path, keep: str) -> None:
@@ -101,11 +116,11 @@ def rebuild() -> tuple[str, dict[str, Any]]:
     with _lock:
         con = db.connect()
         try:
-            with db.read(con):  # every language from the same data
-                files = _files(con)
+            with db.read(con):  # every language and set from the same data
+                names, files = _files(con)
         finally:
             con.close()
-        manifest = {"catalog": {lang: name for lang, (name, _) in files.items()}}
+        manifest = {"catalog": names}
         now = current()
         if now and now[1] == manifest:
             return now
@@ -116,7 +131,7 @@ def rebuild() -> tuple[str, dict[str, Any]]:
         version = str(time.time_ns())
         tmp = versions / f".tmp-{version}"
         tmp.mkdir()
-        for name, body in files.values():
+        for name, body in files.items():
             (tmp / name).write_bytes(body)
             _compress(tmp / name)
         (tmp / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")

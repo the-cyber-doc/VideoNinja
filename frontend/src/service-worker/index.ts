@@ -4,8 +4,11 @@
 // - /api/catalog: stale-while-revalidate, one entry per language. The browser's
 //   HTTP cache revalidates with the ETag, so an unchanged catalogue costs a 304.
 //   When it changed, the open pages are told: {type: 'catalog-updated', lang},
-//   and the saved clips and thumbnails of segments removed or re-timed since
-//   (Videos page) are deleted: their URLs carry only the segment's ID.
+//   and the saved clips and thumbnails of segments re-timed since (Videos page) are
+//   deleted: their URLs carry only the segment's ID. A segment no longer in it (out
+//   of the user's entitlements now, or removed) keeps its saved media: what was saved
+//   stays usable offline. Its last times are remembered, so that its ID coming back
+//   with others (IDs restart after tools/clean-content.py) still deletes them.
 // - /api/setup/status, /api/auth/me, /api/techniques/<id>/comments: network first
 //   (always the latest when online), the cached copy only offline.
 // - /media/segment/<id>: the segment's clip, kept for offline use. A segment's
@@ -151,16 +154,26 @@ async function segmentTimes(catalog: Response): Promise<Times> {
 	}
 }
 
-/** Saved media of segments gone or re-timed between two catalogues: deleted. */
+// Every segment's last times seen ({id: "begin-end"}), segments gone from the catalogue included.
+const KNOWN_TIMES = `${BASE}/service-worker/segment-times`;
+
+/** Saved media of segments re-timed since they were last seen: deleted. Those gone: kept. */
 async function forgetChangedSegments(before: Response, after: Response) {
 	const [old, now] = await Promise.all([segmentTimes(before), segmentTimes(after)]);
+	const data = await caches.open(DATA);
+	const stored = await data.match(KNOWN_TIMES);
+	const known: Times = new Map(stored ? (await stored.json()).map(([id, t]: [number, string]) => [id, t]) : []);
+	for (const [id, times] of old) known.set(id, times);
 	const media = await caches.open(MEDIA);
-	for (const [id, times] of old) {
-		if (now.get(id) === times) continue;
+	for (const [id, times] of known) {
+		const current = now.get(id);
+		if (current === undefined || current === times) continue; // gone (kept offline), or unchanged
 		const clip = new URL(`${BASE}/media/segment/${id}`, sw.location.href).href;
 		if (await media.delete(clip)) await tell({ type: 'media-deleted', url: clip });
 		await media.delete(`${BASE}/media/segment/${id}/thumbnail`);
 	}
+	for (const [id, times] of now) known.set(id, times);
+	await data.put(KNOWN_TIMES, new Response(JSON.stringify([...known])));
 }
 
 /** Tell the open pages (e.g. a clip or video saved on the device). */

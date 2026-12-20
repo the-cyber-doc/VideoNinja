@@ -9,7 +9,7 @@ INSERT INTO "config" ("name", "type", "value") VALUES
 
 -- Before the tables that point to it (foreign keys are checked immediately).
 INSERT INTO "translation" ("id", "en", "fr") VALUES
-	('access.user_mgmt.name', 'User Management', 'Gestion des utilisateurs'),
+	('access.user_mgmt.name', 'Accesses', 'Accès'),
 	('access.segment.name', 'Segment', 'Segment'),
 	('access.upload.name', 'Upload', 'Téléversement'),
 	('access.annotate.name', 'Annotate', 'Annotation'),
@@ -2124,5 +2124,25 @@ INSERT INTO "copyright" ("id", "name", "description", "position") VALUES
 	('kanninkan', 'copyright.kanninkan.name', 'copyright.kanninkan.description', 2),
 	('kacem_zoughari', 'copyright.kacem_zoughari.name', 'copyright.kacem_zoughari.description', 3),
 	('standard', 'copyright.standard.name', 'copyright.standard.description', 4);
+
+
+-- Entitlements: one per copyright, named after it (the matrix's columns on the Accesses page).
+INSERT INTO "translation" ("id", "en", "fr") VALUES
+	('entitlement.none.name', 'No copyright', 'Sans droit d’auteur'),
+	('entitlement.kanninkan.name', 'Kanninkan', 'Kanninkan'),
+	('entitlement.kacem_zoughari.name', 'Kacem Zoughari', 'Kacem Zoughari'),
+	('entitlement.standard.name', 'Standard', 'Standard');
+
+INSERT INTO "entitlement" ("id", "name", "rule", "position") VALUES
+	('none', 'entitlement.none.name', '{"copyright":["none"]}', 1),
+	('kanninkan', 'entitlement.kanninkan.name', '{"copyright":["kanninkan"]}', 2),
+	('kacem_zoughari', 'entitlement.kacem_zoughari.name', '{"copyright":["kacem_zoughari"]}', 3),
+	('standard', 'entitlement.standard.name', '{"copyright":["standard"]}', 4);
+
+-- Groups, without members: an admin puts the users in them (Accesses page).
+INSERT INTO "group" ("name") VALUES ('senpai'), ('kohai'), ('guest');
+INSERT INTO "group_has_entitlement" ("group", "entitlement")
+	SELECT g."id", e."id" FROM "group" g JOIN "entitlement" e
+	WHERE g."name" = 'senpai' OR (g."name" IN ('kohai', 'guest') AND e."id" IN ('none', 'kanninkan'));
 
 COMMIT;

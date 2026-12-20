@@ -24,7 +24,7 @@ from .. import queries
 from ..core import clock, db
 from ..core.errors import ApiError
 from ..core.validation import field
-from ..domain import audit
+from ..domain import audit, entitlements
 from ..domain.references import Reference
 from ..queries.users import User
 from .books import UploadIn, own_finished, wait_finished
@@ -104,9 +104,10 @@ class TechniqueNoteOut(BaseModel):
     reference: Reference
 
 
-def _published(con: sqlite3.Connection, book_id: int) -> None:
+def _published(con: sqlite3.Connection, book_id: int, me: User) -> None:
+    """404 unless the book is published and `me` may read it."""
     book = queries.books.book(con, book_id)
-    if book is None or book["status"] != "published":
+    if book is None or book["status"] != "published" or not entitlements.can_read(con, me, book_id):
         raise ApiError("book.unknown")
 
 
@@ -119,7 +120,7 @@ def _changeable(con: sqlite3.Connection, annotation_id: int, me: User) -> tuple[
     """The annotation, if `me` may change it: its author, or a moderator (audit names the
     author). 404 unknown, 403 otherwise."""
     row = queries.book_annotations.annotation(con, annotation_id, me.id)
-    if row is None:
+    if row is None or not entitlements.can_read(con, me, row["book"]):
         raise ApiError("book_annotation.unknown")
     if row["mine"]:
         return row, {}
@@ -139,7 +140,7 @@ def list_annotations(
 ) -> list[AnnotationOut]:
     """A published book's annotations, by page."""
     with db.read(con):
-        _published(con, book_id)
+        _published(con, book_id, me)
         return [_out(r) for r in queries.book_annotations.annotations(con, book_id, me.id)]
 
 
@@ -152,7 +153,7 @@ def create_annotation(
     zone: tzinfo = Depends(user_zone),
 ) -> AnnotationOut:
     with db.write(con):
-        _published(con, book_id)
+        _published(con, book_id, me)
         _technique(con, body.technique)
         annotation_id = queries.book_annotations.insert_annotation(
             con,
@@ -231,7 +232,7 @@ def technique_notes(
     with db.read(con):
         if not queries.catalog.technique_exists(con, technique_id):
             raise ApiError("technique.unknown")
-        rows = queries.book_annotations.technique_notes(con, technique_id, me.id)
+        rows = queries.book_annotations.technique_notes(con, technique_id, me.id, entitlements.held(me))
     managed = "book_mgmt" in me.access
     return [
         TechniqueNoteOut(

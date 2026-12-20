@@ -27,7 +27,7 @@ def test_every_query_is_used():
 
 def test_user_has_no_credentials():
     fields = {f.name for f in dataclasses.fields(User)}
-    assert fields == {"id", "username", "name", "role", "time_zone", "access"}
+    assert fields == {"id", "username", "name", "role", "time_zone", "access", "entitlements"}
     user = User(1, "admin", None, "admin", None, frozenset())
     with pytest.raises(dataclasses.FrozenInstanceError):
         user.role = "user"  # type: ignore[misc]

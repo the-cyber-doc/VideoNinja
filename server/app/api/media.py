@@ -24,6 +24,9 @@ client only names the segment. Files: <media>/video/<h2>/<sha256>/<file name>
 - /media/book-annotation/<id>/image: a region's crop, for every logged-in user (the
   technique pages show it, the book stays for book managers).
 
+Every one of them only for a user entitled to the video or the book (domain/entitlements.py):
+404 otherwise, as for something that does not exist.
+
 Without nginx (development), the app serves the files itself from the media
 folder (paths.py), without download limits; it cuts each clip once with ffmpeg
 (stream copy, the same keyframe rule) into <media>/clips/.
@@ -42,6 +45,7 @@ from fastapi.responses import FileResponse
 from .. import queries
 from ..core import db, limits, paths, procs, settings
 from ..core.errors import ApiError
+from ..domain import entitlements
 from ..queries.users import User
 from .deps import current_user, require_access
 
@@ -63,10 +67,10 @@ def _not_found() -> ApiError:
     return ApiError("not_found")
 
 
-def _published(con: sqlite3.Connection, segment_id: int) -> sqlite3.Row:
-    """The segment, if published; else 404."""
-    row = queries.catalog.segment_media(con, segment_id)
-    if row is None or not row["sha256sum"]:  # no such segment, or not published yet
+def _published(con: sqlite3.Connection, segment_id: int, user: User) -> sqlite3.Row:
+    """The segment, if published and the user may watch its video; else 404."""
+    row = queries.catalog.segment_media(con, segment_id, entitlements.held(user))
+    if row is None or not row["sha256sum"]:  # no such segment, not published yet, or not entitled
         raise _not_found()
     if not SHA256.fullmatch(row["sha256sum"]):
         log.error("Segment %s: invalid SHA-256 %r", segment_id, row["sha256sum"])
@@ -84,7 +88,7 @@ def segment_clip(
     user: User = Depends(segment_access),
     con: sqlite3.Connection = Depends(db.get_db),
 ) -> Response:
-    row = _published(con, segment_id)
+    row = _published(con, segment_id, user)
     sha, begin, end = row["sha256sum"], row["begin_s"], row["end_s"]
     if settings.current().x_accel:
         return Response(
@@ -145,10 +149,10 @@ def _dev_clip(video: Path, sha: str, begin: int, end: int) -> Path:
 @router.get("/segment/{segment_id}/thumbnail")
 def segment_thumbnail(
     segment_id: int,
-    _: User = Depends(segment_access),
+    user: User = Depends(segment_access),
     con: sqlite3.Connection = Depends(db.get_db),
 ) -> Response:
-    row = _published(con, segment_id)
+    row = _published(con, segment_id, user)
     sha, name = row["sha256sum"], row["thumbnail"]
     if not name:
         raise _not_found()
@@ -170,9 +174,13 @@ def segment_thumbnail(
 video_access = require_access("video_mgmt")
 
 
-def _video_file(con: sqlite3.Connection, video_id: int, name: str | None, prefix: str = INTERNAL_PREFIX) -> Response:
+def _video_file(
+    con: sqlite3.Connection, user: User, video_id: int, name: str | None, prefix: str = INTERNAL_PREFIX
+) -> Response:
     row = queries.videos.published_video(con, video_id)
     if row is None or not name or not SHA256.fullmatch(row["sha256sum"]) or not FILE_NAME.fullmatch(name):
+        raise _not_found()
+    if not entitlements.can_watch(con, user, video_id):
         raise _not_found()
     relative = f"{row['sha256sum'][:2]}/{row['sha256sum']}/{name}"
     if settings.current().x_accel:  # no start/end: nginx sends the whole file, with Range requests
@@ -187,15 +195,15 @@ def _video_file(con: sqlite3.Connection, video_id: int, name: str | None, prefix
 def whole_video(
     video_id: int, user: User = Depends(video_access), con: sqlite3.Connection = Depends(db.get_db)
 ) -> Response:
-    return _video_file(con, video_id, "video.mp4", f"{VIDEO_PREFIX}/{user.id}")
+    return _video_file(con, user, video_id, "video.mp4", f"{VIDEO_PREFIX}/{user.id}")
 
 
 @router.get("/video/{video_id}/thumbnail")
 def video_thumbnail(
-    video_id: int, _: User = Depends(video_access), con: sqlite3.Connection = Depends(db.get_db)
+    video_id: int, user: User = Depends(video_access), con: sqlite3.Connection = Depends(db.get_db)
 ) -> Response:
     row = queries.videos.published_video(con, video_id)
-    return _video_file(con, video_id, row["thumbnail"] if row else None)
+    return _video_file(con, user, video_id, row["thumbnail"] if row else None)
 
 
 # --- books (book_mgmt) ---
@@ -203,9 +211,11 @@ def video_thumbnail(
 book_access = require_access("book_mgmt")
 
 
-def _book_file(con: sqlite3.Connection, book_id: int, name: str | None, prefix: str) -> Response:
+def _book_file(con: sqlite3.Connection, user: User, book_id: int, name: str | None, prefix: str) -> Response:
     row = queries.books.published_book(con, book_id)
     if row is None or not name or not SHA256.fullmatch(row["sha256sum"]) or not FILE_NAME.fullmatch(name):
+        raise _not_found()
+    if not entitlements.can_read(con, user, book_id):
         raise _not_found()
     relative = f"{row['sha256sum'][:2]}/{row['sha256sum']}/{name}"
     if settings.current().x_accel:
@@ -222,24 +232,25 @@ def _book_file(con: sqlite3.Connection, book_id: int, name: str | None, prefix: 
 
 @router.get("/book/{book_id}")
 def book_pdf(book_id: int, user: User = Depends(book_access), con: sqlite3.Connection = Depends(db.get_db)) -> Response:
-    return _book_file(con, book_id, "book.pdf", f"{BOOK_PREFIX}/{user.id}")
+    return _book_file(con, user, book_id, "book.pdf", f"{BOOK_PREFIX}/{user.id}")
 
 
 @router.get("/book/{book_id}/thumbnail")
 def book_thumbnail(
-    book_id: int, _: User = Depends(book_access), con: sqlite3.Connection = Depends(db.get_db)
+    book_id: int, user: User = Depends(book_access), con: sqlite3.Connection = Depends(db.get_db)
 ) -> Response:
     row = queries.books.published_book(con, book_id)
-    return _book_file(con, book_id, row["thumbnail"] if row else None, BOOK_IMAGE_PREFIX)
+    return _book_file(con, user, book_id, row["thumbnail"] if row else None, BOOK_IMAGE_PREFIX)
 
 
 @router.get("/book-annotation/{annotation_id}/image")
 def annotation_image(
-    annotation_id: int, _: User = Depends(current_user), con: sqlite3.Connection = Depends(db.get_db)
+    annotation_id: int, user: User = Depends(current_user), con: sqlite3.Connection = Depends(db.get_db)
 ) -> Response:
     row = queries.book_annotations.image_of(con, annotation_id)
     if (
         row is None
+        or not entitlements.can_read(con, user, row["book"])
         or not row["image"]
         or not SHA256.fullmatch(row["sha256sum"])
         or not FILE_NAME.fullmatch(row["image"])

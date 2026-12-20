@@ -10,6 +10,9 @@ const api = vi.hoisted(() => ({
 	currentUser: vi.fn(),
 	listUsers: vi.fn(),
 	listRoles: vi.fn(),
+	listGroups: vi.fn(),
+	listEntitlements: vi.fn(),
+	getMatrix: vi.fn(),
 	listPerformers: vi.fn(),
 	listTags: vi.fn(),
 	listCopyrights: vi.fn(),
@@ -24,6 +27,11 @@ const api = vi.hoisted(() => ({
 vi.mock('#lib/api/setup.js', () => ({ isInitialized: api.isInitialized }));
 vi.mock('#lib/api/auth.js', () => ({ currentUser: api.currentUser }));
 vi.mock('#lib/api/users.js', () => ({ listUsers: api.listUsers, listRoles: api.listRoles }));
+vi.mock('#lib/api/accesses.js', () => ({
+	listGroups: api.listGroups,
+	listEntitlements: api.listEntitlements,
+	getMatrix: api.getMatrix
+}));
 vi.mock('#lib/api/performers.js', () => ({ listPerformers: api.listPerformers }));
 vi.mock('#lib/api/tags.js', () => ({ listTags: api.listTags, listTagDefinitions: api.listTagDefinitions }));
 vi.mock('#lib/api/copyrights.js', () => ({ listCopyrights: api.listCopyrights }));
@@ -36,7 +44,8 @@ vi.mock('#lib/api/books.js', () => ({
 }));
 
 const { load: layout } = await import('./+layout');
-const { load: usersPage } = await import('./admin/users/+page');
+const { load: usersPage } = await import('./accesses/+page');
+const { load: oldUsersPage } = await import('./admin/users/+page');
 const { load: uploadPage } = await import('./upload/+page');
 const { load: codecsPage } = await import('./upload/codecs/+page');
 const { load: booksPage } = await import('./books/+page');
@@ -83,12 +92,22 @@ describe('(app) layout', () => {
 	});
 });
 
-describe('user management', () => {
-	it('its access first; reloaded on a language change or a change of the list', async () => {
+describe('accesses', () => {
+	it('its access first; reloaded on a language change or a change of a list', async () => {
 		api.listUsers.mockResolvedValue([{ id: 1 }]);
 		api.listRoles.mockResolvedValue([{ id: 'admin' }]);
+		api.listGroups.mockResolvedValue([{ id: 2 }]);
+		api.listEntitlements.mockResolvedValue([{ id: 'none' }]);
+		api.getMatrix.mockResolvedValue([{ group: 2, entitlements: ['none'] }]);
 		const { event: e, depends } = event({ user: user('user_mgmt') });
-		expect(await usersPage(e)).toEqual({ users: [{ id: 1 }], roles: [{ id: 'admin' }], error: null });
+		expect(await usersPage(e)).toEqual({
+			users: [{ id: 1 }],
+			roles: [{ id: 'admin' }],
+			groups: [{ id: 2 }],
+			entitlements: [{ id: 'none' }],
+			matrix: [{ group: 2, entitlements: ['none'] }],
+			error: null
+		});
 		expect(depends).toHaveBeenCalledWith('app:lang', 'app:users');
 		expect(await redirectOf(usersPage(event({ user: user() }).event) as Promise<unknown>)).toBe('/');
 		expect(await redirectOf(usersPage(event({ user: null }).event) as Promise<unknown>)).toBe('/');
@@ -98,7 +117,18 @@ describe('user management', () => {
 		const failed = new ApiError(500, 'internal');
 		api.listUsers.mockRejectedValue(failed);
 		api.listRoles.mockResolvedValue([]);
-		expect(await usersPage(event({ user: user('user_mgmt') }).event)).toEqual({ users: [], roles: [], error: failed });
+		expect(await usersPage(event({ user: user('user_mgmt') }).event)).toEqual({
+			users: [],
+			roles: [],
+			groups: [],
+			entitlements: [],
+			matrix: [],
+			error: failed
+		});
+	});
+
+	it('the old address of User Management leads there', async () => {
+		expect(await redirectOf((async () => oldUsersPage(event({}).event))() as Promise<unknown>)).toBe('/accesses');
 	});
 });
 

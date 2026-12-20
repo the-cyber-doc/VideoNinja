@@ -89,7 +89,7 @@
 							<p class="who">{session.user.name ?? session.user.username}</p>
 							<a role="menuitem" href={url('/profile')}>{t('menu.profile')}</a>
 							{#if hasAccess('user_mgmt')}
-								<a role="menuitem" href={url('/admin/users')}>{t('menu.user_mgmt')}</a>
+								<a role="menuitem" href={url('/accesses')}>{t('menu.accesses')}</a>
 							{/if}
 							{#if hasAccess('options')}
 								<a role="menuitem" href={url('/options')}>{t('menu.options')}</a>

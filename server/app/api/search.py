@@ -3,6 +3,7 @@ snapshot and the Videos/Books lists): pages of books, book annotations, techniqu
 gets what they may open: the techniques' comments and the annotations of a technique for
 everyone (as on the technique's page), the rest with "book_mgmt"."""
 
+import json
 import sqlite3
 
 from fastapi import APIRouter, Depends, Query
@@ -11,7 +12,7 @@ from pydantic import BaseModel
 from .. import queries
 from ..core import db
 from ..core.validation import RULES
-from ..domain import search
+from ..domain import entitlements, search
 from ..queries.users import User
 from .deps import current_user
 
@@ -59,11 +60,12 @@ def search_text(
         return out
     books = "book_mgmt" in me.access
     m, likes = query.match, query.likes
+    held = json.dumps(entitlements.held(me))  # only the books the user may read
     with db.read(con):
         if books:
             out.pages = [
                 PageHit(book=r["book"], page=r["page"], snippet=search.snippet(r["text"], query.terms))
-                for r in queries.search.pages(con, m, likes, LIMIT)
+                for r in queries.search.pages(con, m, likes, held, LIMIT)
             ]
         out.annotations = [
             AnnotationHit(
@@ -73,7 +75,7 @@ def search_text(
                 technique=r["technique"],
                 snippet=search.snippet(r["text"], query.terms),
             )
-            for r in queries.search.annotations(con, m, likes, not books, LIMIT)
+            for r in queries.search.annotations(con, m, likes, not books, held, LIMIT)
         ]
         out.comments = [
             CommentHit(

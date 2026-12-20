@@ -6,8 +6,11 @@ books only. Best first (FTS5's rank) when a term has 3+ characters, else newest 
 import sqlite3
 from collections.abc import Sequence
 
+from .entitlements import READABLE
 from .users import DELETED_USER_ID
 
+# The book may be read with the entitlements held (a JSON array, among `params`).
+_READABLE = READABLE
 _AUTHOR = 'LEFT JOIN "user" u ON u."id" = x."user" AND u."id" <> ?'
 
 
@@ -45,8 +48,8 @@ def _hits(
     return con.execute(sql, (*args, limit)).fetchall()
 
 
-def pages(con: sqlite3.Connection, match: str | None, likes: Sequence[str], limit: int) -> list[sqlite3.Row]:
-    """Pages of published books: "book", "page", "text"."""
+def pages(con: sqlite3.Connection, match: str | None, likes: Sequence[str], held: str, limit: int) -> list[sqlite3.Row]:
+    """Pages of published books that the entitlements held (JSON array) let one read: "book", "page", "text"."""
     return _hits(
         con,
         match,
@@ -56,7 +59,8 @@ def pages(con: sqlite3.Connection, match: str | None, likes: Sequence[str], limi
         text='x."text"',
         select='x."book", x."page", x."text"',
         joins='JOIN "book" b ON b."id" = x."book"',
-        where=["b.\"status\" = 'published'"],
+        where=["b.\"status\" = 'published'", _READABLE],
+        params=(held,),
         limit=limit,
     )
 
@@ -65,9 +69,15 @@ _ANNOTATION_TEXT = "COALESCE(x.\"quote\", '') || ' ' || COALESCE(x.\"note\", '')
 
 
 def annotations(
-    con: sqlite3.Connection, match: str | None, likes: Sequence[str], with_technique_only: bool, limit: int
+    con: sqlite3.Connection,
+    match: str | None,
+    likes: Sequence[str],
+    with_technique_only: bool,
+    held: str,
+    limit: int,
 ) -> list[sqlite3.Row]:
-    """Annotations of published books (only those of a technique: `with_technique_only`):
+    """Annotations of published books the entitlements held (JSON array) let one read (only
+    those of a technique: `with_technique_only`):
     "id", "book", "page", "technique", "text" (quote and note)."""
     return _hits(
         con,
@@ -78,7 +88,12 @@ def annotations(
         text=_ANNOTATION_TEXT,
         select=f'x."id", x."book", x."page", x."technique", {_ANNOTATION_TEXT} AS "text"',
         joins='JOIN "book" b ON b."id" = x."book"',
-        where=["b.\"status\" = 'published'", *(['x."technique" IS NOT NULL'] if with_technique_only else [])],
+        where=[
+            "b.\"status\" = 'published'",
+            _READABLE,
+            *(['x."technique" IS NOT NULL'] if with_technique_only else []),
+        ],
+        params=(held,),
         limit=limit,
     )
 

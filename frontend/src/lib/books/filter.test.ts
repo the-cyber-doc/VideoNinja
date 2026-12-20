@@ -96,8 +96,8 @@ describe('copyrights', () => {
 	it('those used, offered in the list’s order; any of those chosen kept', () => {
 		const books = [book(1, {}), book(2, {}, { copyright: 'none' }), book(3, {}, { copyright: null })];
 		const copyrights = [
-			{ id: 'none', name: 'No copyright', description: '' },
-			{ id: 'kanninkan', name: 'Kanninkan', description: '' }
+			{ id: 'none', name: 'No copyright', description: '', entitled: true },
+			{ id: 'kanninkan', name: 'Kanninkan', description: '', entitled: true }
 		];
 		const offered = filterOptions(books, TAGS, copyrights);
 		expect(offered.copyrights).toEqual([
