@@ -19,7 +19,7 @@
 		"api:types": "openapi-typescript ../server/openapi.json -o src/lib/api/schema.d.ts"
 	},
 	"devDependencies": {
-		"@embedpdf/core": "2.15.1",
+		"@embedpdf/core": "3.6.0",
 		"@embedpdf/engines": "2.15.1",
 		"@embedpdf/pdfium": "2.15.1",
 		"@embedpdf/plugin-annotation": "2.15.1",
