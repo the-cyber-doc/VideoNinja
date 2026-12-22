@@ -4,7 +4,7 @@
 # The app's exact versions (requirements.txt), not newer ones.
 -c requirements.txt
 pytest==9.2.0
-httpx2==2.17.0
+httpx2==2.18.1
 # for `uvicorn --reload`
 watchfiles==1.3.0
 # Python security linter (ci-cd.yml's server tests; README, Security)
@@ -25,5 +25,5 @@ pre-commit-hooks==6.0.0
 distlib==0.4.4
 filelock==4.6.1
 platformdirs==4.14.9
-python-discovery==1.9.9
-virtualenv==21.15.14
+python-discovery==1.9.10
+virtualenv==21.16.0
