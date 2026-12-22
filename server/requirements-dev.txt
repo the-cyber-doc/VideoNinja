@@ -563,9 +563,9 @@ distlib==0.4.4 \
     # via
     #   -r requirements-dev.in
     #   virtualenv
-fastapi==0.165.0 \
-    --hash=sha256:896f48462042bb4f162147eb8fac7e858753dc1f486765709baf105d70e4fc5b \
-    --hash=sha256:dd94d4128319c1e1d50535ab023ab698f850a4d2822f0e181747b46f4ff3c0ab
+fastapi==0.165.2 \
+    --hash=sha256:152bb705f68001b485d84082cd542b33629515ec6c17038e4bc868581de8a8c1 \
+    --hash=sha256:ffafd88c235d7b710f37f4192ad1cb66ec893ca58dc4af7df7d40914ea703f16
     # via
     #   -c requirements.txt
     #   -r requirements.in
@@ -583,9 +583,9 @@ h11==0.16.0 \
     #   -c requirements.txt
     #   httpcore2
     #   uvicorn
-httpcore2==2.17.0 \
-    --hash=sha256:72e3674317e5d6bdfc4ca5ea52e4b05302b0b185f95eecfb7dd9399230c51a6f \
-    --hash=sha256:cf652b1f8e892ada4ab189b395c444ca3afbea4cb9a05f9a8359431228c0d040
+httpcore2==2.18.1 \
+    --hash=sha256:102fedc5041ea203b7776445c5a3a41566d8225b030a4bb33cd9c7486645cd5e \
+    --hash=sha256:7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252
     # via httpx2
 httptools==0.9.0 \
     --hash=sha256:02bc5b3dcb6394b9d825fd62a7bfa0b2943063a3c89abc4492ad45e334a20eb5 \
@@ -709,9 +709,9 @@ httptools==0.9.0 \
     # via
     #   -c requirements.txt
     #   -r requirements.in
-httpx2==2.17.0 \
-    --hash=sha256:4345a932391496a082b65929f72260dbc9ce5cd2d21bcb28d00f0569935a6eb1 \
-    --hash=sha256:807d9eb393c8d8c20accf33a6a596343dfda6c7cdbcb972ed4163c900dcdf89f
+httpx2==2.18.1 \
+    --hash=sha256:72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372 \
+    --hash=sha256:f88c9d269efd0b6ee4a8e646a58d2729e91deca8573c99b735de5c9623cb58d6
     # via -r requirements-dev.in
 identify==2.6.20 \
     --hash=sha256:6a16b69b93187244e0548cbfd25b3e4a6f9a7a2ad784625c3bec2b8d27b81aaa \
@@ -1132,9 +1132,9 @@ pygments==2.21.0 \
     # via
     #   pytest
     #   rich
-pyotp==2.12.2 \
-    --hash=sha256:1ab818c7b7c2d736af87e617fde7b83851b8e895d242c869db80ee96e98d5b81 \
-    --hash=sha256:6d581512da252dfda3e9099b8d870469f181e736c2f6320d5253eb00d334dc09
+pyotp==2.12.4 \
+    --hash=sha256:1b7e4acda5f95b0bec4909fa0e49312f794f43578ff7ba91a930e63ad3a113e0 \
+    --hash=sha256:3ec3b8eca50dbd6d62318f12449ea27fb289c6f38dc4b9f69e2eaaee17b7e215
     # via
     #   -c requirements.txt
     #   -r requirements.in
@@ -1148,9 +1148,9 @@ pytest-cov==7.1.0 \
     --hash=sha256:30674f2b5f6351aa09702a9c8c364f6a01c27aae0c1366ae8016160d1efc56b2 \
     --hash=sha256:a0461110b7865f9a271aa1b51e516c9a95de9d696734a2f71e3e78f46e1d4678
     # via -r requirements-dev.in
-python-discovery==1.9.9 \
-    --hash=sha256:6dfa5a9d3bb478eaf4f4e6afe55dc8367ec4bcca61715c7f5542d3c5b2df51e8 \
-    --hash=sha256:a69460fe821973cbe7586c6ddb6ccf2261debf2c05691b82c5c31a847615c309
+python-discovery==1.9.10 \
+    --hash=sha256:048422aae4cada8777488c9925f653e6831130016fa0809d6e07fa2c87df5dd1 \
+    --hash=sha256:c58a4bdba347a890db32a2d715025aa7445436dddd117614f1199de00a3d04b9
     # via
     #   -r requirements-dev.in
     #   virtualenv
@@ -1305,9 +1305,9 @@ tzdata==2026.6 \
     # via
     #   -c requirements.txt
     #   -r requirements.in
-uvicorn==0.55.0 \
-    --hash=sha256:b65ae5f0f30cdcbc26a104b93d7d19723aa5f46fec3915a6c247d5795449331c \
-    --hash=sha256:bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d
+uvicorn==0.56.0 \
+    --hash=sha256:060a22a20146effda0dc29a84b500504a5645f357b796f2e53c075b39c3ca440 \
+    --hash=sha256:978b4f27e7959078085df9213cc290aa1e3eb03de47dbee9dc3522dbd861827d
     # via
     #   -c requirements.txt
     #   -r requirements.in
@@ -1376,9 +1376,9 @@ uvloop==0.23.0 \
     # via
     #   -c requirements.txt
     #   -r requirements.in
-virtualenv==21.15.14 \
-    --hash=sha256:6c6e7aaf88064767c75c32a9df92eaa425cee5db4cc21caf031a78d89375d57f \
-    --hash=sha256:816503d7826a2269abc03f7f0dd48ffd3b63db1958a7a3cbeea5a70dd7fe0ff1
+virtualenv==21.16.0 \
+    --hash=sha256:7a8d8b57159e6db1079a22a0e18fde320ff542a007dabe14737eb9e3d3d232fc \
+    --hash=sha256:99bff8fa0105f9a18ce53d2e5e64c9c5a9014c085df3789634f794e347677623
     # via
     #   -r requirements-dev.in
     #   pre-commit
