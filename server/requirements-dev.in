@@ -4,14 +4,14 @@
 # The app's exact versions (requirements.txt), not newer ones.
 -c requirements.txt
 pytest==9.2.0
-httpx2==2.17.0
+httpx2==2.18.1
 # for `uvicorn --reload`
 watchfiles==1.3.0
 # Python security linter (ci-cd.yml's server tests; README, Security)
 bandit==1.9.4
 # Lint and import order (ruff check), types (mypy), test coverage (pytest --cov):
 # settings in pyproject.toml
-ruff==0.17.6
+ruff==0.17.7
 mypy==2.4.1
 pytest-cov==7.1.0
 # Their dependencies held to releases two weeks old at least (as Dependabot's cooldown):
@@ -22,8 +22,8 @@ ast-serialize==0.13.1
 pre-commit==4.7.0
 pre-commit-hooks==6.0.0
 # pre-commit's, held back the same way (the newest were days old):
-distlib==0.4.4
+distlib==0.4.5
 filelock==4.6.1
-platformdirs==4.14.9
-python-discovery==1.9.9
-virtualenv==21.15.14
+platformdirs==4.15.1
+python-discovery==1.9.14
+virtualenv==21.18.1
