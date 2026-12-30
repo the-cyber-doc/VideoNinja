@@ -11,20 +11,19 @@ PROPERTIES = ("copyright",)
 _COLUMNS = ", ".join(f'"{p}"' for p in PROPERTIES)
 
 
-def _visible(kind: str, column: str) -> str:
-    table = f'"{kind}_entitlement"'
-    return (
-        f'(EXISTS (SELECT 1 FROM {table} n WHERE n."{kind}" = {column})'
-        f' AND NOT EXISTS (SELECT 1 FROM {table} n WHERE n."{kind}" = {column}'
-        ' AND n."entitlement" NOT IN (SELECT "value" FROM json_each(?))))'
-    )
-
-
 # SQL conditions, for the queries of the other modules: the video (alias v) or the book (alias b)
 # needs at least one entitlement and the user holds every one it needs. One `?` parameter: the
-# user's entitlements as a JSON array.
-WATCHABLE = _visible("video", 'v."id"')
-READABLE = _visible("book", 'b."id"')
+# user's entitlements as a JSON array. Plain literals (the same condition twice), nothing built.
+WATCHABLE = (
+    '(EXISTS (SELECT 1 FROM "video_entitlement" n WHERE n."video" = v."id")'
+    ' AND NOT EXISTS (SELECT 1 FROM "video_entitlement" n WHERE n."video" = v."id"'
+    ' AND n."entitlement" NOT IN (SELECT "value" FROM json_each(?))))'
+)
+READABLE = (
+    '(EXISTS (SELECT 1 FROM "book_entitlement" n WHERE n."book" = b."id")'
+    ' AND NOT EXISTS (SELECT 1 FROM "book_entitlement" n WHERE n."book" = b."id"'
+    ' AND n."entitlement" NOT IN (SELECT "value" FROM json_each(?))))'
+)
 
 
 def entitlements(con: sqlite3.Connection) -> list[sqlite3.Row]:
@@ -85,10 +84,17 @@ def book_needs(con: sqlite3.Connection, book_id: int) -> list[str]:
     return [r[0] for r in con.execute(query, (book_id,))]
 
 
+# What users hold, from their groups: everybody's, or only those of the users in the JSON array given.
 _HELD = (
     'INSERT INTO "user_has_entitlement" ("user", "entitlement")'
     ' SELECT DISTINCT m."user", g."entitlement" FROM "user_has_group" m'
     ' JOIN "group_has_entitlement" g ON g."group" = m."group"'
+)
+_HELD_BY = (
+    'INSERT INTO "user_has_entitlement" ("user", "entitlement")'
+    ' SELECT DISTINCT m."user", g."entitlement" FROM "user_has_group" m'
+    ' JOIN "group_has_entitlement" g ON g."group" = m."group"'
+    ' WHERE m."user" IN (SELECT "value" FROM json_each(?))'
 )
 
 
@@ -100,7 +106,7 @@ def recompute_users(con: sqlite3.Connection, user_ids: list[int] | None) -> None
         return
     ids = "[" + ",".join(str(int(i)) for i in user_ids) + "]"
     con.execute('DELETE FROM "user_has_entitlement" WHERE "user" IN (SELECT "value" FROM json_each(?))', (ids,))
-    con.execute(_HELD + ' WHERE m."user" IN (SELECT "value" FROM json_each(?))', (ids,))
+    con.execute(_HELD_BY, (ids,))
 
 
 def held_sets(con: sqlite3.Connection) -> list[list[str]]:
