@@ -120,6 +120,32 @@ test('keys: arrows choose, Enter opens; Escape closes, then clears', async ({ pa
 	await expect(box(page)).toHaveValue('');
 });
 
+test('a choice made before the server answered is kept when its hits arrive', async ({ page }) => {
+	let answer = () => {};
+	const answered = new Promise<void>((resolve) => (answer = resolve));
+	await loggedIn(page);
+	await page.route('/api/search?*', async (r) => {
+		await answered; // held: the arrows are quicker than the server
+		return r.fulfill({
+			json: { ...NO_HITS, comments: [{ id: 9, technique: KOKU, user: null, snippet: '\u0002Koku\u0003' }] }
+		});
+	});
+	await page.goto('/schools/gyokko');
+	await box(page).fill('koku');
+	await expect(page.getByText('Searching the books’ contents and the comments…')).toBeVisible();
+	await box(page).press('ArrowUp'); // "every result", last
+	await expect(options(page).last()).toHaveAttribute('aria-selected', 'true');
+	answer();
+	await expect(page.getByRole('group', { name: 'Comments' }).getByRole('option')).toHaveCount(1); // before it
+	await expect(options(page).last()).toHaveText('See all results');
+	await expect(options(page).last()).toHaveAttribute('aria-selected', 'true'); // still chosen
+	await expect(page.locator('[role=option][aria-selected=true]')).toHaveCount(1);
+	await box(page).press('ArrowDown'); // round: the first
+	await expect(options(page).first()).toHaveAttribute('aria-selected', 'true');
+	await box(page).press('Enter');
+	await expect(page).toHaveURL('/schools/gyokko/taijutsu/jo_ryaku/koku');
+});
+
 test('Videos and Books pages: the box left of the filter button; videos and books found', async ({ page }) => {
 	await loggedIn(page, ['video_mgmt', 'book_mgmt']);
 	for (const path of ['/videos', '/books']) {

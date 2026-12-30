@@ -9,6 +9,11 @@
 			},
 			{
 				"kind": "added",
+				"en": "Downloading a book, as uploaded or with its annotations, needs a download entitlement for its copyright: one per copyright, given to groups on the Accesses page.",
+				"fr": "Télécharger un livre, tel qu’envoyé ou avec ses annotations, demande un droit de téléchargement pour son droit d’auteur : un par droit d’auteur, donné aux groupes sur la page Accès."
+			},
+			{
+				"kind": "added",
 				"en": "Every video and book has a copyright, and a video can have the address of its original source. The Videos and Books pages filter by copyright.",
 				"fr": "Chaque vidéo et chaque livre a un droit d’auteur, et une vidéo peut avoir l’adresse de sa source d’origine. Les pages Vidéos et Livres filtrent par droit d’auteur."
 			},
@@ -26,6 +31,16 @@
 				"kind": "security",
 				"en": "Videos, segments, books and their notes are shown only to users whose groups give access to their copyright. Schools and techniques stay visible to everybody.",
 				"fr": "Les vidéos, segments, livres et leurs notes ne sont montrés qu’aux utilisateurs dont les groupes donnent accès à leur droit d’auteur. Les écoles et les techniques restent visibles de tous."
+			},
+			{
+				"kind": "fixed",
+				"en": "Choosing “Other…” for a technique shows the new fields below the step, inside the form, also on phones and beside a book.",
+				"fr": "Choisir « Autre… » pour une technique affiche les nouveaux champs sous l’étape, dans le formulaire, aussi sur téléphone et à côté d’un livre."
+			},
+			{
+				"kind": "fixed",
+				"en": "A search result chosen with the arrow keys stays chosen when the books’ and comments’ results arrive.",
+				"fr": "Un résultat de recherche choisi avec les flèches reste choisi quand les résultats des livres et des commentaires arrivent."
 			},
 			{
 				"kind": "fixed",

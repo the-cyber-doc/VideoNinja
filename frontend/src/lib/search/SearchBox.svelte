@@ -3,6 +3,7 @@
 	// drop-down shows the best hits of each group as you type; Enter opens the active one,
 	// or every result (/search) when none is chosen. Arrow keys move, Escape closes.
 	import { afterNavigate, goto } from '$app/navigation';
+	import { untrack } from 'svelte';
 	import { url } from '../base';
 	import { i18n, t, type MessageKey } from '../i18n.svelte';
 	import Icon from '../Icon.svelte';
@@ -15,7 +16,9 @@
 	const id = $props.id();
 	let query = $state('');
 	let open = $state(false);
-	let active = $state(-1); // index in `options`; -1: none
+	// The option chosen by the arrows, by its key: the server's hits come later and lengthen the
+	// list ("every result" moves down), the choice stays.
+	let chosen = $state<string | null>(null);
 	let root = $state<HTMLElement>();
 
 	// The hits, numbered in order (the arrows move through them, then "every result").
@@ -31,13 +34,18 @@
 		);
 	});
 	const allHref = $derived(url(`/search?q=${encodeURIComponent(query.trim())}`));
-	const options = $derived([...groups.flatMap((g) => g.hits.map((h) => h.href)), allHref]);
+	const options = $derived([
+		...groups.flatMap((g) => g.hits.map((h) => ({ key: h.key, href: h.href }))),
+		{ key: 'all', href: allHref }
+	]);
 	const last = $derived(options.length - 1); // "every result"
+	const active = $derived(chosen === null ? -1 : options.findIndex((o) => o.key === chosen)); // -1: none
 	const shown = $derived(open && !!query.trim());
 
 	$effect(() => {
-		searcher.lookup(query); // the server's full text, a moment after the last key
-		active = -1; // a new query: nothing chosen
+		const typed = query; // the only dependency: lookup reads the searcher's state (its answer)
+		untrack(() => searcher.lookup(typed)); // the server's full text, a moment after the last key
+		chosen = null; // a new query: nothing chosen
 	});
 	afterNavigate(() => {
 		open = false;
@@ -56,11 +64,12 @@
 			e.preventDefault();
 			open = true;
 			const n = options.length;
-			active = e.key === 'ArrowDown' ? (active + 1) % n : active <= 0 ? n - 1 : active - 1;
-			document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' });
+			const next = e.key === 'ArrowDown' ? (active + 1) % n : active <= 0 ? n - 1 : active - 1;
+			chosen = options[next].key;
+			document.getElementById(`${id}-${next}`)?.scrollIntoView({ block: 'nearest' });
 		} else if (e.key === 'Enter' && query.trim()) {
 			e.preventDefault();
-			void goto(options[active] ?? allHref);
+			void goto(options[active]?.href ?? allHref);
 		}
 	}
 	function focusout(e: FocusEvent) {

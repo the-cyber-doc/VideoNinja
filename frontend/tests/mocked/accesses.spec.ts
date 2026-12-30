@@ -89,6 +89,9 @@ async function accesses(page: Page, lang: 'en' | 'fr' = 'en'): Promise<Server> {
 			: write(r, () => (server.matrix = r.request().postDataJSON() as GroupEntitlements[]))
 	);
 	await page.goto('/accesses');
+	// Loaded before the test goes on: a navigation meanwhile would cancel its requests (WebKit),
+	// and the page, without its user, would leave for the home page in the middle of the next one.
+	await expect(page.getByRole('heading', { name: lang === 'fr' ? 'Accès' : 'Accesses', level: 1 })).toBeVisible();
 	return server;
 }
 
