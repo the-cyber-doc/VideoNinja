@@ -1235,8 +1235,7 @@ browser's (scripts, the containers' own calls) and pass: the session cookie is
 origin and pass too (see [Sharing the domain](#sharing-the-domain-subfolder)).
 
 Users are added by invitation, from **Accesses** in the user menu
-(top right; only for roles with the `user_mgmt` access, i.e. admins; the former
-`/admin/users` address leads there):
+(top right; only for roles with the `user_mgmt` access, i.e. admins):
 
 1. Enter a username, choose a role, click **Create**. The app shows an
    invitation link (`https://<host>/register#<token>`), valid for **one week**,

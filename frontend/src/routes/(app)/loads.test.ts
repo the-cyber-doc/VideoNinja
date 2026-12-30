@@ -45,7 +45,6 @@ vi.mock('#lib/api/books.js', () => ({
 
 const { load: layout } = await import('./+layout');
 const { load: usersPage } = await import('./accesses/+page');
-const { load: oldUsersPage } = await import('./admin/users/+page');
 const { load: uploadPage } = await import('./upload/+page');
 const { load: codecsPage } = await import('./upload/codecs/+page');
 const { load: booksPage } = await import('./books/+page');
@@ -140,10 +139,6 @@ describe('accesses', () => {
 			matrix: [],
 			error: failed
 		});
-	});
-
-	it('the old address of User Management leads there', async () => {
-		expect(await redirectOf((async () => oldUsersPage(event({}).event))() as Promise<unknown>)).toBe('/accesses');
 	});
 });
 

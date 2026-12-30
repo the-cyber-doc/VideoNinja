@@ -89,18 +89,15 @@ async function accesses(page: Page, lang: 'en' | 'fr' = 'en'): Promise<Server> {
 			: write(r, () => (server.matrix = r.request().postDataJSON() as GroupEntitlements[]))
 	);
 	await page.goto('/accesses');
-	// Loaded before the test goes on: a navigation meanwhile would cancel its requests (WebKit),
-	// and the page, without its user, would leave for the home page in the middle of the next one.
+	// Loaded before the test goes on (a navigation meanwhile would cancel its requests: WebKit).
 	await expect(page.getByRole('heading', { name: lang === 'fr' ? 'Accès' : 'Accesses', level: 1 })).toBeVisible();
 	return server;
 }
 
 const row = (page: Page, name: string) => page.getByRole('row', { name: new RegExp(name) });
 
-test('the former User Management address leads to Accesses', async ({ page }) => {
+test('the page: users first, then groups, then entitlements', async ({ page }) => {
 	await accesses(page);
-	await page.goto('/admin/users');
-	await expect(page).toHaveURL('/accesses');
 	await expect(page.getByRole('heading', { name: 'Accesses', level: 1 })).toBeVisible();
 	for (const name of ['Users', 'Groups', 'Entitlements']) {
 		await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
