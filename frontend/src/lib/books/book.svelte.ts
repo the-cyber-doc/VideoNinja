@@ -165,7 +165,7 @@ export class BookPage {
 	async download(words: Words, day: string) {
 		const pdf = this.pdf;
 		const controls = this.controls;
-		if (!pdf || !controls) return;
+		if (!pdf || !controls || !this.book.downloadable) return; // saving needs the download entitlements
 		this.downloading = true;
 		this.error = null;
 		try {

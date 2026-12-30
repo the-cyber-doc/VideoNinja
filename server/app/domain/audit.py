@@ -52,6 +52,7 @@ EVENTS: dict[str, int] = {
     "video.deleted": INFO,
     "book.submitted": INFO,
     "book.deleted": INFO,
+    "book.download_denied": WARNING,
     "book.edited": INFO,
     "book_annotation.created": INFO,
     "book_annotation.edited": INFO,  # author_id: someone else's (a moderator)

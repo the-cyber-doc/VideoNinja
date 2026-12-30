@@ -65,6 +65,8 @@ class BookOut(BaseModel):
     has_text: bool  # its pages' text was sent (the search finds it); False: the viewer sends it
     tags: list[TagIn]
     copyright: str | None  # a "copyright" row's id (None: never stored since database version 7)
+    # `me` may save its PDF (the original, the annotated copy): its download entitlements held
+    downloadable: bool
 
 
 class BookEditIn(BaseModel):
@@ -86,8 +88,12 @@ class UploadIn(BaseModel):
     upload: str = field("tus_id")  # a finished tus upload of the caller's (kind "image")
 
 
-def _book_out(row: sqlite3.Row, tags: list[TagIn]) -> BookOut:
-    return BookOut(**{**dict(row), "reference": Reference.model_validate(json.loads(row["reference"]))}, tags=tags)
+def _book_out(con: sqlite3.Connection, me: User, row: sqlite3.Row, tags: list[TagIn]) -> BookOut:
+    return BookOut(
+        **{**dict(row), "reference": Reference.model_validate(json.loads(row["reference"]))},
+        tags=tags,
+        downloadable=entitlements.can_download(con, me, row["id"]),
+    )
 
 
 def wait_finished(con: sqlite3.Connection, tus_ids: list[str]) -> None:
@@ -164,7 +170,7 @@ def list_books(me: User = Depends(manager), con: sqlite3.Connection = Depends(db
         tags: dict[int, list[TagIn]] = {}
         for r in queries.books.book_tags(con):
             tags.setdefault(r["book"], []).append(TagIn(id=r["tag"], value=r["value"]))
-        return [_book_out(r, tags.get(r["id"], [])) for r in queries.books.books(con, entitlements.held(me))]
+        return [_book_out(con, me, r, tags.get(r["id"], [])) for r in queries.books.books(con, entitlements.held(me))]
 
 
 @router.get("/books/{book_id}")
@@ -173,15 +179,15 @@ def get_book(book_id: int, me: User = Depends(manager), con: sqlite3.Connection 
     with db.read(con):
         if not entitlements.can_read(con, me, book_id):
             raise ApiError("book.unknown")
-        return _listed(con, book_id)
+        return _listed(con, me, book_id)
 
 
-def _listed(con: sqlite3.Connection, book_id: int) -> BookOut:
+def _listed(con: sqlite3.Connection, me: User, book_id: int) -> BookOut:
     """A book known to exist (its reader checked, or just edited)."""
     row = queries.books.listed_book(con, book_id)
     assert row is not None  # nosec B101
     tags = [TagIn(id=t["tag"], value=t["value"]) for t in queries.books.tags_of(con, book_id)]
-    return _book_out(row, tags)
+    return _book_out(con, me, row, tags)
 
 
 @router.put("/books/{book_id}")
@@ -203,7 +209,7 @@ def edit_book(
             queries.books.insert_book_tag(con, book_id, tag.id, tag.value)
     audit.event("book.edited", book_id=book_id)
     with db.read(con):  # as saved, even when its new copyright is out of the editor's reach
-        return _listed(con, book_id)
+        return _listed(con, me, book_id)
 
 
 @router.put("/books/{book_id}/thumbnail", status_code=status.HTTP_204_NO_CONTENT)

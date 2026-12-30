@@ -20,7 +20,10 @@ client only names the segment. Files: <media>/video/<h2>/<sha256>/<file name>
 - /media/book/<id> and /media/book/<id>/thumbnail: a published book (PDF, sent as an
   attachment: never shown by the browser itself) and its first page (book_mgmt access).
   PDFs: /protected-book/<user id>/…, two transfers per user; thumbnails:
-  /protected-book-image/… (book/<h2>/<sha256>/, no PDF there).
+  /protected-book-image/… (book/<h2>/<sha256>/, no PDF there). The viewer reads the PDF
+  there (reading it is enough); the browser opening it itself (a navigation), and
+  /media/book/<id>/download (the "Download the PDF" link), also need the book's download
+  entitlements: 403 book.download_denied otherwise.
 - /media/book-annotation/<id>/image: a region's crop, for every logged-in user (the
   technique pages show it, the book stays for book managers).
 
@@ -38,14 +41,15 @@ import re
 import sqlite3
 import tempfile
 from pathlib import Path
+from typing import NoReturn
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import FileResponse
 
 from .. import queries
 from ..core import db, limits, paths, procs, settings
 from ..core.errors import ApiError
-from ..domain import entitlements
+from ..domain import audit, entitlements
 from ..queries.users import User
 from .deps import current_user, require_access
 
@@ -231,8 +235,37 @@ def _book_file(con: sqlite3.Connection, user: User, book_id: int, name: str | No
 
 
 @router.get("/book/{book_id}")
-def book_pdf(book_id: int, user: User = Depends(book_access), con: sqlite3.Connection = Depends(db.get_db)) -> Response:
+def book_pdf(
+    book_id: int,
+    request: Request,
+    user: User = Depends(book_access),
+    con: sqlite3.Connection = Depends(db.get_db),
+) -> Response:
+    """The PDF for the viewer (it reads the bytes to show the book): reading is enough. Opened
+    by the browser itself (a link, the address bar: a download), it needs the download
+    entitlements too, as /download does."""
+    if request.headers.get("sec-fetch-mode") == "navigate" and not entitlements.can_download(con, user, book_id):
+        _refuse_download(con, user, book_id)
     return _book_file(con, user, book_id, "book.pdf", f"{BOOK_PREFIX}/{user.id}")
+
+
+@router.get("/book/{book_id}/download")
+def book_download(
+    book_id: int, user: User = Depends(book_access), con: sqlite3.Connection = Depends(db.get_db)
+) -> Response:
+    """The PDF to save (the book page's "Download the PDF"): the book's download entitlements
+    needed, besides reading it."""
+    if not entitlements.can_download(con, user, book_id):
+        _refuse_download(con, user, book_id)
+    return _book_file(con, user, book_id, "book.pdf", f"{BOOK_PREFIX}/{user.id}")
+
+
+def _refuse_download(con: sqlite3.Connection, user: User, book_id: int) -> NoReturn:
+    """403 when the user may read the book (they know it exists), 404 otherwise (as if absent)."""
+    if not entitlements.can_read(con, user, book_id):
+        raise _not_found()
+    audit.event("book.download_denied", book_id=book_id)
+    raise ApiError("book.download_denied")
 
 
 @router.get("/book/{book_id}/thumbnail")

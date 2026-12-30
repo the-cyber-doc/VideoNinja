@@ -701,6 +701,10 @@
             ],
             "title": "Copyright"
           },
+          "downloadable": {
+            "title": "Downloadable",
+            "type": "boolean"
+          },
           "error": {
             "anyOf": [
               {
@@ -786,7 +790,8 @@
           "has_thumbnail",
           "has_text",
           "tags",
-          "copyright"
+          "copyright",
+          "downloadable"
         ],
         "title": "BookOut",
         "type": "object"
@@ -7960,6 +7965,7 @@
     },
     "/media/book/{book_id}": {
       "get": {
+        "description": "The PDF for the viewer (it reads the bytes to show the book): reading is enough. Opened\nby the browser itself (a link, the address bar: a download), it needs the download\nentitlements too, as /download does.",
         "operationId": "book_pdf_media_book__book_id__get",
         "parameters": [
           {
@@ -8009,6 +8015,63 @@
           }
         },
         "summary": "Book Pdf",
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/media/book/{book_id}/download": {
+      "get": {
+        "description": "The PDF to save (the book page's \"Download the PDF\"): the book's download entitlements\nneeded, besides reading it.",
+        "operationId": "book_download_media_book__book_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "book_id",
+            "required": true,
+            "schema": {
+              "title": "Book Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "time-zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time-Zone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "An error (core/errors.py: ERRORS)"
+          }
+        },
+        "summary": "Book Download",
         "tags": [
           "media"
         ]

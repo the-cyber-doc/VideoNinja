@@ -16,7 +16,7 @@ from app import queries
 from app.core import db
 from app.domain import entitlements, snapshot
 from app.main import app
-from app.queries.users import User
+from app.queries.users import USER_COLUMNS, User
 
 from .conftest import connect
 from .test_auth import login
@@ -29,6 +29,8 @@ from .test_users import USER_PASSWORD, create, register, user_login
 
 pytestmark = pytest.mark.ungrouped
 COPYRIGHTS = ["none", "kanninkan", "kacem_zoughari", "standard"]
+COPYRIGHTS_SORTED = sorted(COPYRIGHTS)
+DOWNLOADS = sorted(f"download_{c}" for c in COPYRIGHTS)  # one per copyright, to save its books' PDF
 
 
 def sql(query, *args):
@@ -55,6 +57,12 @@ def join(admin, username, *groups):
     r = admin.put(f"/api/admin/users/{user_id(admin, username)}/groups", json={"groups": [*groups]})
     assert r.status_code == 204, r.text
     entitlements.flush()
+
+
+def as_user(con, username):
+    """The user as a request sees them (the session's columns)."""
+    row = con.execute(f'SELECT {USER_COLUMNS} FROM "user" u WHERE u.username = ?', (username,)).fetchone()
+    return User.from_row(row)
 
 
 def held(username):
@@ -101,14 +109,19 @@ def test_the_seeded_entitlements_and_groups(admin):
         {"id": "kanninkan", "name": "Kanninkan"},
         {"id": "kacem_zoughari", "name": "Kacem Zoughari"},
         {"id": "standard", "name": "Standard"},
+        {"id": "download_none", "name": "Download: No copyright"},
+        {"id": "download_kanninkan", "name": "Download: Kanninkan"},
+        {"id": "download_kacem_zoughari", "name": "Download: Kacem Zoughari"},
+        {"id": "download_standard", "name": "Download: Standard"},
     ]
     french = admin.get("/api/admin/entitlements", headers={"Accept-Language": "fr"}).json()
     assert french[0] == {"id": "none", "name": "Sans droit d\u2019auteur"}
+    assert french[5] == {"id": "download_kanninkan", "name": "T\u00e9l\u00e9chargement : Kanninkan"}
     groups = admin.get("/api/admin/groups").json()
     assert [(g["name"], g["members"]) for g in groups] == [("guest", 0), ("kohai", 0), ("senpai", 0)]
     ids = {g["name"]: g["id"] for g in groups}
     assert matrix(admin) == {
-        ids["senpai"]: ["kacem_zoughari", "kanninkan", "none", "standard"],
+        ids["senpai"]: [*DOWNLOADS, *COPYRIGHTS_SORTED],  # the downloads too
         ids["kohai"]: ["kanninkan", "none"],
         ids["guest"]: ["kanninkan", "none"],
     }
@@ -153,7 +166,7 @@ def test_a_users_groups_give_their_entitlements(admin, caplog):
     join(admin, "kenji", kohai, guest)  # no change: no event
     assert "user.groups_changed" not in caplog.text
     join(admin, "kenji", group_id(admin, "senpai"))
-    assert held("kenji") == ["kacem_zoughari", "kanninkan", "none", "standard"]
+    assert held("kenji") == [*DOWNLOADS, *COPYRIGHTS_SORTED]
     join(admin, "kenji")
     assert held("kenji") == []
 
@@ -462,3 +475,103 @@ def test_one_file_per_set_held(admin):
     _, manifest = snapshot.rebuild()
     assert sorted(manifest["catalog"]) == ["", "kanninkan,none"]  # the admin: none; kenji and mei: the same
     assert sorted(manifest["catalog"][""]) == ["en", "fr"]
+
+
+# --- downloads: one entitlement per copyright, besides reading ---
+
+
+@pytest.mark.parametrize("copyright_", COPYRIGHTS)
+def test_a_download_entitlement_lets_its_books_be_saved(admin, monkeypatch, caplog, copyright_):
+    """Reading a book lets the viewer get its PDF; saving it (the download link, the browser
+    opening the PDF itself) also needs the copyright's download entitlement."""
+    monkeypatch.setenv("VIDEONINJA_X_ACCEL", "1")
+    content = add_content(admin)
+    group = admin.post("/api/admin/groups", json={"name": f"read {copyright_}"}).json()["id"]
+    assert save_matrix(admin, {**matrix(admin), group: [copyright_]}).status_code == 204
+    kenji = logged_in(admin, "kenji")
+    join(admin, "kenji", group)
+    book = content[copyright_][2]
+    navigate = {"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+
+    # Reading only: shown, the viewer gets the PDF, nothing to save.
+    assert [(b["id"], b["downloadable"]) for b in kenji.get("/api/books").json()] == [(book, False)]
+    assert kenji.get(f"/api/books/{book}").json()["downloadable"] is False
+    viewer = kenji.get(f"/media/book/{book}", headers={"Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty"})
+    assert viewer.status_code == 200 and viewer.headers["x-accel-redirect"].startswith("/protected-book/")
+    assert kenji.get(f"/media/book/{book}").status_code == 200  # no such header (not a browser): the viewer's
+    with caplog.at_level(logging.INFO, logger="app.audit"):
+        for r in (kenji.get(f"/media/book/{book}/download"), kenji.get(f"/media/book/{book}", headers=navigate)):
+            assert (r.status_code, r.json()["code"]) == (403, "book.download_denied")
+    assert caplog.text.count(f"book.download_denied book_id={book}") == 2
+
+    # Its download entitlement too: saved.
+    downloads = f"download_{copyright_}"
+    assert save_matrix(admin, {**matrix(admin), group: [copyright_, downloads]}).status_code == 204
+    entitlements.flush()
+    assert held("kenji") == sorted([copyright_, downloads])
+    assert kenji.get(f"/api/books/{book}").json()["downloadable"] is True
+    for r in (kenji.get(f"/media/book/{book}/download"), kenji.get(f"/media/book/{book}", headers=navigate)):
+        assert r.status_code == 200
+        assert (
+            r.headers["x-accel-redirect"]
+            == f"/protected-book/{user_id(admin, 'kenji')}/" + r.headers["x-accel-redirect"].split("/", 3)[3]
+        )
+    # Every other copyright's book: unreadable, so absent (404), downloads or not.
+    for c, (_, _, other, _) in content.items():
+        if c != copyright_:
+            for path in (f"/media/book/{other}/download", f"/media/book/{other}"):
+                assert kenji.get(path, headers=navigate).status_code == 404, (c, path)
+
+
+def test_a_download_entitlement_alone_reads_nothing(admin, monkeypatch):
+    """Downloading needs reading: download_kanninkan without kanninkan neither shows nor saves."""
+    monkeypatch.setenv("VIDEONINJA_X_ACCEL", "1")
+    content = add_content(admin)
+    group = admin.post("/api/admin/groups", json={"name": "downloads only"}).json()["id"]
+    assert save_matrix(admin, {**matrix(admin), group: ["download_kanninkan"]}).status_code == 204
+    kenji = logged_in(admin, "kenji")
+    join(admin, "kenji", group)
+    book = content["kanninkan"][2]
+    assert kenji.get("/api/books").json() == []
+    assert kenji.get(f"/media/book/{book}/download").status_code == 404
+    assert kenji.get(f"/media/book/{book}").status_code == 404
+    con = db.connect()
+    try:
+        assert entitlements.can_download(con, as_user(con, "kenji"), book) is False
+        assert entitlements.can_download(con, as_user(con, "admin"), 9999) is False  # no such book
+    finally:
+        con.close()
+
+
+def test_a_book_no_download_rule_matches_is_saved_by_nobody(admin, monkeypatch):
+    """As for reading: what no download rule names needs none, and nobody saves it."""
+    monkeypatch.setenv("VIDEONINJA_X_ACCEL", "1")
+    content = add_content(admin)  # the admin is in senpai: every entitlement
+    book = content["standard"][2]
+    assert admin.get(f"/api/books/{book}").json()["downloadable"] is True
+    sql("UPDATE entitlement SET rule = '{\"copyright\":[\"elsewhere\"]}' WHERE id = 'download_standard'")
+    assert admin.get(f"/api/books/{book}").json()["downloadable"] is False
+    assert admin.get(f"/media/book/{book}/download").json()["code"] == "book.download_denied"
+    assert admin.get(f"/media/book/{book}").status_code == 200  # still read in the viewer
+
+
+def test_downloads_change_no_catalogue(admin):
+    """The catalogue depends on what one reads: the same file with or without downloads."""
+    create(admin, "kenji")
+    create(admin, "mei")
+    reads = admin.post("/api/admin/groups", json={"name": "reads"}).json()["id"]
+    saves = admin.post("/api/admin/groups", json={"name": "reads and saves"}).json()["id"]
+    body = {**matrix(admin), reads: ["kanninkan"], saves: ["kanninkan", "download_kanninkan"]}
+    assert save_matrix(admin, body).status_code == 204
+    join(admin, "kenji", reads)
+    join(admin, "mei", saves)
+    entitlements.flush()
+    con = db.connect()
+    try:
+        assert queries.entitlements.held_sets(con) == [[], ["kanninkan"]]
+        kenji, mei = as_user(con, "kenji"), as_user(con, "mei")
+    finally:
+        con.close()
+    assert (kenji.entitlements, kenji.downloads) == ({"kanninkan"}, frozenset())
+    assert (mei.entitlements, mei.downloads) == ({"kanninkan"}, {"download_kanninkan"})
+    assert snapshot.set_key(kenji.entitlements) == snapshot.set_key(mei.entitlements)

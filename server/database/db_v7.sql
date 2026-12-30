@@ -494,14 +494,17 @@ CREATE TRIGGER IF NOT EXISTS "comment_fts_update" AFTER UPDATE OF "text" ON "com
 	INSERT INTO "comment_fts" ("rowid", "text") VALUES (new."id", new."text");
 END;
 
--- Who may watch or read what. An entitlement's "rule" (JSON) names the videos and books that
--- need it: every key must fit, e.g. {"copyright": ["kanninkan"]} = the copyright is one of
--- those (app/domain/entitlements.py). A video or a book needs every entitlement whose rule
--- matches it (none matches: nobody sees it); a user holds those of their groups.
+-- Who may watch or read what, and download which books. An entitlement's "rule" (JSON) names
+-- the videos and books that need it: every key must fit, e.g. {"copyright": ["kanninkan"]} = the
+-- copyright is one of those (app/domain/entitlements.py). Its "action": "read" = seeing a video
+-- or a book (it needs every read entitlement whose rule matches it; none matches: nobody sees
+-- it), "download" = saving a book's PDF (it also needs every download entitlement whose rule
+-- matches it; none: nobody downloads it). A user holds those of their groups.
 CREATE TABLE IF NOT EXISTS "entitlement" (
 	"id" VARCHAR NOT NULL UNIQUE,
 	"name" VARCHAR NOT NULL,
 	"rule" TEXT NOT NULL CHECK (json_valid("rule")),
+	"action" VARCHAR NOT NULL DEFAULT 'read' CHECK ("action" IN ('read', 'download')),
 	"position" INTEGER NOT NULL,
 	PRIMARY KEY("id"),
 	FOREIGN KEY ("name") REFERENCES "translation"("id")

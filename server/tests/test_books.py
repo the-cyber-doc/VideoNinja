@@ -152,6 +152,7 @@ def test_submit_then_list(admin, caplog):  # noqa: F811
         "has_thumbnail": False,
         "has_text": False,
         "tags": [{"id": "note", "value": "scan"}],
+        "downloadable": True,  # in senpai (conftest): every download entitlement
     }
     assert submit(admin, finished(admin, sha="3" * 64)).status_code == 201  # newest first
     assert [b["id"] for b in admin.get("/api/books").json()] == [book_id + 1, book_id]

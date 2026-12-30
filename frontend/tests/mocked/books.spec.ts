@@ -232,6 +232,7 @@ const BOOK: BookRow = {
 	has_thumbnail: true,
 	has_text: true,
 	copyright: 'kanninkan',
+	downloadable: true,
 	tags: []
 };
 
@@ -678,6 +679,29 @@ const SAVED_ROW = {
 	note: 'The first school',
 	technique: 'gyokko.taijutsu.jo_ryaku.koku'
 };
+
+test('downloads only with the download entitlements: the link and the annotated copy, else why not', async ({
+	page
+}) => {
+	await viewing(page);
+	await page.goto('/books/7');
+	await pageBox(page);
+	const link = page.getByRole('link', { name: 'Download the PDF' });
+	await expect(link).toHaveAttribute('href', '/media/book/7/download'); // the server checks them there
+	await expect(page.getByRole('button', { name: 'Download with annotations' })).toBeEnabled();
+	await expect(page.getByText('None of your groups lets you download this book.')).toHaveCount(0);
+
+	await viewing(page, [], { downloadable: false });
+	await page.goto('/books/7');
+	await pageBox(page); // still read in the viewer
+	await expect(link).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Download with annotations' })).toHaveCount(0);
+	await expect(page.getByText('None of your groups lets you download this book.')).toBeVisible();
+
+	await page.evaluate(() => localStorage.setItem('lang', 'fr'));
+	await page.reload();
+	await expect(page.getByText('Aucun de vos groupes ne vous permet de télécharger ce livre.')).toBeVisible();
+});
 
 test('downloaded with its annotations: in the PDF, with author, technique and note', async ({ page }) => {
 	await viewing(page, [annotationRow(5, SAVED_ROW)]);

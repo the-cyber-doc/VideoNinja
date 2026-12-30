@@ -1,4 +1,4 @@
-"""Entitlements: who may watch which videos and read which books.
+"""Entitlements: who may watch which videos, read which books and download which books.
 
 An entitlement's rule (JSON, "entitlement.rule") names the videos and books that need it: an
 object whose every key is a property (queries.entitlements.PROPERTIES, e.g. "copyright") and
@@ -6,6 +6,11 @@ whose value lists the values that match, e.g. {"copyright": ["kanninkan"]}. A vi
 needs every entitlement whose rule matches it; one that no rule matches needs none, and nobody
 sees it (safe by default). A user holds the entitlements of their groups and sees what needs
 only those. Nobody is above that: admins and managers included.
+
+Each entitlement has an action: "read" (seeing, above) or "download" (saving a book's PDF, the
+original or the annotated copy: it needs the book's read entitlements AND every download
+entitlement whose rule matches it; none matches: nobody downloads it). The viewer still gets the
+PDF to show it: a download entitlement keeps the save away, not the bytes.
 
 Computed tables (never edited by hand), so that each request reads them in its own query:
 - video_entitlement / book_entitlement: at every upload and edit (inside that write), and all
@@ -19,6 +24,7 @@ import logging
 import sqlite3
 import threading
 from collections.abc import Collection, Mapping
+from typing import Literal
 
 from .. import queries
 from ..core import db
@@ -38,9 +44,16 @@ def matches(rule: object, properties: Mapping[str, object]) -> bool:
     return all(isinstance(values, list) and properties.get(key) in values for key, values in rule.items())
 
 
-def needed(con: sqlite3.Connection, properties: Mapping[str, object]) -> list[str]:
-    """The entitlements whose rule matches these properties, in their order."""
-    return [r["id"] for r in queries.entitlements.entitlements(con) if matches(json.loads(r["rule"]), properties)]
+Action = Literal["read", "download"]
+
+
+def needed(con: sqlite3.Connection, properties: Mapping[str, object], action: Action = "read") -> list[str]:
+    """The entitlements of this action whose rule matches these properties, in their order."""
+    return [
+        r["id"]
+        for r in queries.entitlements.entitlements(con)
+        if r["action"] == action and matches(json.loads(r["rule"]), properties)
+    ]
 
 
 def allowed(user: User, needs: Collection[str]) -> bool:
@@ -54,6 +67,15 @@ def can_watch(con: sqlite3.Connection, user: User, video_id: int) -> bool:
 
 def can_read(con: sqlite3.Connection, user: User, book_id: int) -> bool:
     return allowed(user, queries.entitlements.book_needs(con, book_id))
+
+
+def can_download(con: sqlite3.Connection, user: User, book_id: int) -> bool:
+    """Whether the user may save the book's PDF: they may read it and hold its download entitlements."""
+    row = queries.entitlements.book_properties(con, book_id)
+    if row is None or not can_read(con, user, book_id):
+        return False
+    needs = needed(con, dict(row), "download")
+    return bool(needs) and set(needs) <= user.downloads
 
 
 def held(user: User) -> list[str]:

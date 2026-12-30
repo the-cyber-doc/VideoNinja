@@ -20,6 +20,7 @@ const BOOK: BookRow = {
 	has_thumbnail: true,
 	has_text: true,
 	copyright: 'kanninkan',
+	downloadable: true,
 	tags: [
 		{ id: 'year', value: '1981' },
 		{ id: 'scan', value: null }
@@ -242,6 +243,17 @@ describe('BookPage', () => {
 			'densho (annotated 2026-11-04).pdf'
 		]);
 		expect(page.downloading).toBe(false);
+	});
+
+	it('no copy without the download entitlements (the server says so: downloadable)', async () => {
+		const deps = fakes();
+		const page = new BookPage({ ...BOOK, downloadable: false }, [], deps);
+		await page.load();
+		const viewer = controls();
+		await page.ready(viewer);
+		await page.download(WORDS, '2026-11-04');
+		expect(viewer.annotatedCopy).not.toHaveBeenCalled();
+		expect(deps.save).not.toHaveBeenCalled();
 	});
 
 	it('a failed download: the error said', async () => {

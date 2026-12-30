@@ -6,6 +6,7 @@ import type { Segment } from './catalog.svelte';
 import {
 	annotationImageUrl,
 	bookThumbnailUrl,
+	bookDownloadUrl,
 	bookUrl,
 	clipUrl,
 	segmentDuration,
@@ -26,7 +27,11 @@ describe('media URLs', () => {
 			'/media/video/2/thumbnail'
 		]);
 		expect(segmentDuration(segment)).toBe(15);
-		expect([bookUrl(3), bookThumbnailUrl(3)]).toEqual(['/media/book/3', '/media/book/3/thumbnail']);
+		expect([bookUrl(3), bookDownloadUrl(3), bookThumbnailUrl(3)]).toEqual([
+			'/media/book/3',
+			'/media/book/3/download',
+			'/media/book/3/thumbnail'
+		]);
 		expect(annotationImageUrl(5)).toBe('/media/book-annotation/5/image');
 	});
 });

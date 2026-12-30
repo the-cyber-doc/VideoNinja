@@ -15,6 +15,9 @@ export const videoUrl = (id: number) => url(`/media/video/${id}`);
 export const videoThumbnailUrl = (id: number) => url(`/media/video/${id}/thumbnail`);
 
 // Books (the "book_mgmt" access): the PDF (a download) and its first page.
+// The PDF the viewer reads (reading is enough), and the one saved by the "Download the PDF" link
+// (the book's download entitlements: the server refuses it otherwise).
 export const bookUrl = (id: number) => url(`/media/book/${id}`);
+export const bookDownloadUrl = (id: number) => url(`/media/book/${id}/download`);
 export const bookThumbnailUrl = (id: number) => url(`/media/book/${id}/thumbnail`);
 export const annotationImageUrl = (id: number) => url(`/media/book-annotation/${id}/image`);

@@ -2126,23 +2126,33 @@ INSERT INTO "copyright" ("id", "name", "description", "position") VALUES
 	('standard', 'copyright.standard.name', 'copyright.standard.description', 4);
 
 
--- Entitlements: one per copyright, named after it (the matrix's columns on the Accesses page).
+-- Entitlements: per copyright, one to read (named after it) and one to download its books (the
+-- matrix's columns on the Accesses page).
 INSERT INTO "translation" ("id", "en", "fr") VALUES
 	('entitlement.none.name', 'No copyright', 'Sans droit d’auteur'),
 	('entitlement.kanninkan.name', 'Kanninkan', 'Kanninkan'),
 	('entitlement.kacem_zoughari.name', 'Kacem Zoughari', 'Kacem Zoughari'),
-	('entitlement.standard.name', 'Standard', 'Standard');
+	('entitlement.standard.name', 'Standard', 'Standard'),
+	('entitlement.download_none.name', 'Download: No copyright', 'Téléchargement : Sans droit d’auteur'),
+	('entitlement.download_kanninkan.name', 'Download: Kanninkan', 'Téléchargement : Kanninkan'),
+	('entitlement.download_kacem_zoughari.name', 'Download: Kacem Zoughari', 'Téléchargement : Kacem Zoughari'),
+	('entitlement.download_standard.name', 'Download: Standard', 'Téléchargement : Standard');
 
-INSERT INTO "entitlement" ("id", "name", "rule", "position") VALUES
-	('none', 'entitlement.none.name', '{"copyright":["none"]}', 1),
-	('kanninkan', 'entitlement.kanninkan.name', '{"copyright":["kanninkan"]}', 2),
-	('kacem_zoughari', 'entitlement.kacem_zoughari.name', '{"copyright":["kacem_zoughari"]}', 3),
-	('standard', 'entitlement.standard.name', '{"copyright":["standard"]}', 4);
+INSERT INTO "entitlement" ("id", "name", "rule", "action", "position") VALUES
+	('none', 'entitlement.none.name', '{"copyright":["none"]}', 'read', 1),
+	('kanninkan', 'entitlement.kanninkan.name', '{"copyright":["kanninkan"]}', 'read', 2),
+	('kacem_zoughari', 'entitlement.kacem_zoughari.name', '{"copyright":["kacem_zoughari"]}', 'read', 3),
+	('standard', 'entitlement.standard.name', '{"copyright":["standard"]}', 'read', 4),
+	('download_none', 'entitlement.download_none.name', '{"copyright":["none"]}', 'download', 5),
+	('download_kanninkan', 'entitlement.download_kanninkan.name', '{"copyright":["kanninkan"]}', 'download', 6),
+	('download_kacem_zoughari', 'entitlement.download_kacem_zoughari.name', '{"copyright":["kacem_zoughari"]}', 'download', 7),
+	('download_standard', 'entitlement.download_standard.name', '{"copyright":["standard"]}', 'download', 8);
 
 -- Groups, without members: an admin puts the users in them (Accesses page).
 INSERT INTO "group" ("name") VALUES ('senpai'), ('kohai'), ('guest');
 INSERT INTO "group_has_entitlement" ("group", "entitlement")
 	SELECT g."id", e."id" FROM "group" g JOIN "entitlement" e
 	WHERE g."name" = 'senpai' OR (g."name" IN ('kohai', 'guest') AND e."id" IN ('none', 'kanninkan'));
+-- (senpai: every entitlement, the downloads included; kohai and guest: reading only.)
 
 COMMIT;

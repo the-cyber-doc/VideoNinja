@@ -15,7 +15,7 @@
 	import type { Words } from '#lib/books/annotated.js';
 	import ErrorMessage from '#lib/ErrorMessage.svelte';
 	import { t } from '#lib/i18n.svelte.js';
-	import { bookUrl } from '#lib/media.js';
+	import { bookDownloadUrl } from '#lib/media.js';
 	import { displayName } from '#lib/session.svelte.js';
 	import TagInput from '#lib/upload/TagInput.svelte';
 	import type { PageProps } from './$types';
@@ -69,16 +69,20 @@
 		<header>
 			<p class="reference"><Citation reference={page.book.reference} /></p>
 			<div class="actions">
-				<a href={bookUrl(page.book.id)} download={page.book.original_filename}>{t('books.download')}</a>
-				{#if page.book.status === 'published'}
-					<button
-						type="button"
-						class="secondary"
-						disabled={!page.controls || page.downloading}
-						onclick={() => page.download(words, new Date().toISOString().slice(0, 10))}
-					>
-						{page.downloading ? t('books.download_annotated.busy') : t('books.download_annotated')}
-					</button>
+				{#if page.book.downloadable}
+					<a href={bookDownloadUrl(page.book.id)} download={page.book.original_filename}>{t('books.download')}</a>
+					{#if page.book.status === 'published'}
+						<button
+							type="button"
+							class="secondary"
+							disabled={!page.controls || page.downloading}
+							onclick={() => page.download(words, new Date().toISOString().slice(0, 10))}
+						>
+							{page.downloading ? t('books.download_annotated.busy') : t('books.download_annotated')}
+						</button>
+					{/if}
+				{:else}
+					<p class="no-download">{t('books.download.denied')}</p>
 				{/if}
 				{#if !page.editing}
 					<button type="button" class="secondary" onclick={() => page.edit()}>{t('books.edit')}</button>
@@ -158,6 +162,11 @@
 	.reference {
 		margin: 0;
 		overflow-wrap: anywhere;
+	}
+	.no-download {
+		margin: 0;
+		font-size: var(--text-sm);
+		color: var(--muted);
 	}
 	.actions,
 	.buttons {

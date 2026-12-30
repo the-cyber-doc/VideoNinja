@@ -26,12 +26,13 @@ def connect() -> sqlite3.Connection:
 
 def entitle_content(con: sqlite3.Connection) -> None:
     """Videos and books a test wrote by SQL: those without a copyright get "kanninkan", and all
-    of them the entitlements their copyright needs (the app computes them at each write)."""
+    of them the read entitlements their copyright needs (the app computes them at each write)."""
     for table in ("video", "book"):
         con.execute(f'UPDATE "{table}" SET "copyright" = \'kanninkan\' WHERE "copyright" IS NULL')
         con.execute(
             f'INSERT OR IGNORE INTO "{table}_entitlement" SELECT x."id", e."id" FROM "{table}" x'
-            ' JOIN "entitlement" e WHERE x."copyright" IN (SELECT "value" FROM json_each(e."rule", \'$.copyright\'))'
+            ' JOIN "entitlement" e WHERE e."action" = \'read\''
+            ' AND x."copyright" IN (SELECT "value" FROM json_each(e."rule", \'$.copyright\'))'
         )
 
 

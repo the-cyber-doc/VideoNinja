@@ -27,9 +27,10 @@ READABLE = (
 
 
 def entitlements(con: sqlite3.Connection) -> list[sqlite3.Row]:
-    """Every entitlement in its order, its name in each language ("name_en"…) and its rule (JSON)."""
+    """Every entitlement in its order, its name in each language ("name_en"…), its rule (JSON)
+    and its action ("read" or "download")."""
     return con.execute(
-        'SELECT e."id", e."rule", n."en" AS "name_en", n."fr" AS "name_fr" FROM "entitlement" e'
+        'SELECT e."id", e."rule", e."action", n."en" AS "name_en", n."fr" AS "name_fr" FROM "entitlement" e'
         ' JOIN "translation" n ON n."id" = e."name" ORDER BY e."position"'
     ).fetchall()
 
@@ -110,10 +111,12 @@ def recompute_users(con: sqlite3.Connection, user_ids: list[int] | None) -> None
 
 
 def held_sets(con: sqlite3.Connection) -> list[list[str]]:
-    """The distinct sets of entitlements users hold (each sorted), the empty one included."""
+    """The distinct sets of read entitlements users hold (each sorted), the empty one included
+    (downloads change no catalogue)."""
     rows = con.execute(
         'SELECT DISTINCT (SELECT json_group_array("entitlement") FROM (SELECT h."entitlement"'
-        ' FROM "user_has_entitlement" h WHERE h."user" = u."id" ORDER BY h."entitlement")) FROM "user" u'
+        ' FROM "user_has_entitlement" h JOIN "entitlement" e ON e."id" = h."entitlement" AND e."action" = \'read\''
+        ' WHERE h."user" = u."id" ORDER BY h."entitlement")) FROM "user" u'
     ).fetchall()
     sets = {tuple(json.loads(r[0])) for r in rows} | {()}
     return [list(s) for s in sorted(sets)]

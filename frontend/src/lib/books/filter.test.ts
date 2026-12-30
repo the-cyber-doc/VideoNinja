@@ -20,6 +20,7 @@ const book = (id: number, reference: Partial<Reference>, more: Partial<BookRow> 
 	id,
 	original_filename: `${id}.pdf`,
 	status: 'published',
+	downloadable: true,
 	error: null,
 	pages: null,
 	reference: { type: 'book', title: `Book ${id}`, ...reference },

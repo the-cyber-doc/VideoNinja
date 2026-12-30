@@ -705,7 +705,7 @@ database as failing otherwise.
 | 4 | v0.0.9, books | Books (`book`, `book_has_tags`, `book_annotation`, `book_comment`), `upload.kind` (`video`, `book`, `image`), the `book_mgmt` access (admins) and the `book_mgmt` and `content_mgmt` roles; down: the books are deleted, those users get `uploader` / `video_mgmt` |
 | 5 | full-text search | `book_page` (each page's text, sent by the browser; `book.text_pages`) and FTS5 indexes (trigram tokenizer) over it, the book annotations' quotes and notes and the techniques' comments, kept in step by triggers; the `year` tag bounded to 1950–2080 when it had no bounds and every stored year fits; down: the page text and the indexes go (the browser sends the text again), the bounds stay |
 | 6 | v0.0.13, proposals | The comments on book annotations removed (`book_comment` dropped, its rows and index with it); `proposed_by` / `proposed_at` on schools, categories, weapons, sections and techniques (entries proposed with "Other…", validated on the Options page); down: `book_comment` comes back empty, the proposal columns go (the entries stay, as ordinary ones) |
-| 7 | copyrights, groups and entitlements | The `copyright` table (`none`, `kanninkan`, `kacem_zoughari`, `standard`, with their translated names and descriptions), `video.copyright`, `video.url` (the external source) and `book.copyright`, required on every new upload; the existing videos and books get `kanninkan`. Groups and entitlements: `entitlement` (one per copyright, its rule as JSON), `group` (seeded `senpai`: every entitlement; `kohai` and `guest`: `kanninkan` and `none`; no member), `user_has_group`, `group_has_entitlement`, and the computed `user_has_entitlement`, `video_entitlement`, `book_entitlement` (filled for the existing videos and books); the `user_mgmt` access is named "Accesses". Down: the tables, the columns and their translations go, groups and memberships included |
+| 7 | copyrights, groups and entitlements | The `copyright` table (`none`, `kanninkan`, `kacem_zoughari`, `standard`, with their translated names and descriptions), `video.copyright`, `video.url` (the external source) and `book.copyright`, required on every new upload; the existing videos and books get `kanninkan`. Groups and entitlements: `entitlement` (two per copyright: to read, and to download its books (`action` `read` or `download`, ids `download_<copyright>`); its rule as JSON), `group` (seeded `senpai`: every entitlement, the downloads included; `kohai` and `guest`: `kanninkan` and `none`; no member), `user_has_group`, `group_has_entitlement`, and the computed `user_has_entitlement`, `video_entitlement`, `book_entitlement` (filled for the existing videos and books); the `user_mgmt` access is named "Accesses". Down: the tables, the columns and their translations go, groups and memberships included |
 
 Transactions: the API and the encoder write to the same file from two
 processes. Connections (`db.connect`) are in autocommit mode; every change of
@@ -1275,13 +1275,23 @@ visible to everybody: the schools, sections and techniques, the comments, one's 
 **Nobody is above this, admins included**, and a user in no group sees no video and no book.
 New users and the users of an upgraded database are in no group: add them to one.
 
+**Downloading a book** (its PDF as uploaded, or the copy with its annotations) needs more: the
+book's download entitlement too (`Download: No copyright`, `Download: Kanninkan`…, one per
+copyright). Without it, the book page shows the book but no download button, and the server
+refuses the PDF's download address (`/media/book/<id>/download`, 403 `book.download_denied`,
+logged as `book.download_denied`) and the browser opening the viewer's address itself. The
+viewer still receives the PDF to show it: this keeps the save away from users, not the file
+from someone determined to extract it from their browser.
+
 - **Users**, column **Groups**: a drop-down of checkboxes; the change is saved when it closes
   (a click outside, Escape, or the field again), and applies at the user's next request. The
   mouse over the field, or the keyboard's focus on it, shows all the user's groups.
 - **Groups** (after the users): add one by name, remove one (after a confirmation: its members
-  leave it and lose what it gave them). Seeded: `senpai` (every entitlement), `kohai` and
-  `guest` (`Kanninkan` and `No copyright`), with nobody in them.
-- **Entitlements** (after the groups): a grid of groups (rows) and entitlements (columns).
+  leave it and lose what it gave them). Seeded: `senpai` (every entitlement, the four downloads
+  included), `kohai` and `guest` (`Kanninkan` and `No copyright`, to read only), with nobody in
+  them.
+- **Entitlements** (after the groups): a grid of groups (rows) and entitlements (columns: the
+  four to read, then the four to download).
   **Save** keeps the ticked boxes, **Cancel** goes back to the saved ones; after a save,
   everybody's entitlements are computed again in the background.
 
@@ -1820,7 +1830,7 @@ journalctl -t docker-videoninja-encoder -o cat | jq -c 'select(.video_id == 42)'
 `invite.shown`, `user.groups_changed` (`groups`, `previous_groups`), `group.created` (`group_name`), `group.deleted`
 (`group_name`, `members`), `group.entitlements_changed` (`added`, `removed`); `access.denied`, `request.cross_site`, `comment.denied`, `book_annotation.denied`,
 `upload.denied`; `upload.accepted`, `video.submitted`, `video.retried`,
-`video.deleted`, `book.submitted`, `book.deleted`, `book.edited`, `book_annotation.created`,
+`video.deleted`, `book.submitted`, `book.deleted`, `book.download_denied`, `book.edited`, `book_annotation.created`,
 `book_annotation.edited`, `book_annotation.deleted`, `annotations.saved`, `comment.created`, `comment.edited`,
 `comment.deleted`, `tag.created`, `tag.saved` (`previous_id`: renamed when it
 differs), `tag.deleted`, `catalog.proposed` (`ids`), `catalog.edited` (`kind`, `id`, `previous_id`),

@@ -172,6 +172,10 @@
 		"fr": "Ce droit d’auteur n’existe pas (ou plus) : {copyright}."
 	},
 	"error.book.unknown": { "en": "This book does not exist (any more).", "fr": "Ce livre n'existe pas (ou plus)." },
+	"error.book.download_denied": {
+		"en": "None of your groups lets you download this book.",
+		"fr": "Aucun de vos groupes ne vous permet de télécharger ce livre."
+	},
 	"error.book.exists": { "en": "This book is already on the server.", "fr": "Ce livre est déjà sur le serveur." },
 	"error.book.not_deletable": {
 		"en": "A published book cannot be deleted here.",
@@ -459,6 +463,10 @@
 	"books.no_thumbnail": { "en": "PDF", "fr": "PDF" },
 	"books.uploaded": { "en": "Uploaded by {name} on {date}", "fr": "Téléversé par {name} le {date}" },
 	"books.download": { "en": "Download the PDF", "fr": "Télécharger le PDF" },
+	"books.download.denied": {
+		"en": "None of your groups lets you download this book.",
+		"fr": "Aucun de vos groupes ne vous permet de télécharger ce livre."
+	},
 	"books.download_annotated": { "en": "Download with annotations", "fr": "Télécharger avec les annotations" },
 	"books.download_annotated.busy": { "en": "Preparing the PDF…", "fr": "Préparation du PDF…" },
 	"books.download_annotated.technique": { "en": "Technique: {name} — {url}", "fr": "Technique : {name} — {url}" },

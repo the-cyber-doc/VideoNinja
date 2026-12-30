@@ -183,9 +183,10 @@ test('accesses: nobody in a group at first; the admin joins senpai (every entitl
 	]);
 	const matrix = page.getByRole('region', { name: 'Entitlements' });
 	for (const [group, given] of [
-		['senpai', [true, true, true, true]],
-		['kohai', [true, true, false, false]],
-		['guest', [true, true, false, false]]
+		// The four copyrights to read, then the four to download.
+		['senpai', [true, true, true, true, true, true, true, true]],
+		['kohai', [true, true, false, false, false, false, false, false]],
+		['guest', [true, true, false, false, false, false, false, false]]
 	] as const) {
 		const boxes = matrix.getByRole('row', { name: new RegExp(`^${group}`) }).getByRole('checkbox');
 		for (const [i, checked] of given.entries()) await expect(boxes.nth(i)).toBeChecked({ checked });

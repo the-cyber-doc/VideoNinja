@@ -45,14 +45,17 @@ ALTER TABLE "book" ADD COLUMN "copyright" TEXT;
 UPDATE "video" SET "copyright" = 'kanninkan';
 UPDATE "book" SET "copyright" = 'kanninkan';
 
--- Who may watch or read what. An entitlement's "rule" (JSON) names the videos and books that
--- need it: every key must fit, e.g. {"copyright": ["kanninkan"]} = the copyright is one of
--- those (app/domain/entitlements.py). A video or a book needs every entitlement whose rule
--- matches it (none matches: nobody sees it); a user holds those of their groups.
+-- Who may watch or read what, and download which books. An entitlement's "rule" (JSON) names
+-- the videos and books that need it: every key must fit, e.g. {"copyright": ["kanninkan"]} = the
+-- copyright is one of those (app/domain/entitlements.py). Its "action": "read" = seeing a video
+-- or a book (it needs every read entitlement whose rule matches it; none matches: nobody sees
+-- it), "download" = saving a book's PDF (it also needs every download entitlement whose rule
+-- matches it; none: nobody downloads it). A user holds those of their groups.
 CREATE TABLE IF NOT EXISTS "entitlement" (
 	"id" VARCHAR NOT NULL UNIQUE,
 	"name" VARCHAR NOT NULL,
 	"rule" TEXT NOT NULL CHECK (json_valid("rule")),
+	"action" VARCHAR NOT NULL DEFAULT 'read' CHECK ("action" IN ('read', 'download')),
 	"position" INTEGER NOT NULL,
 	PRIMARY KEY("id"),
 	FOREIGN KEY ("name") REFERENCES "translation"("id")
@@ -119,18 +122,27 @@ CREATE TABLE IF NOT EXISTS "book_entitlement" (
 	ON UPDATE NO ACTION ON DELETE NO ACTION
 );
 
--- Entitlements: one per copyright, named after it (the matrix's columns on the Accesses page).
+-- Entitlements: per copyright, one to read (named after it) and one to download its books (the
+-- matrix's columns on the Accesses page).
 INSERT INTO "translation" ("id", "en", "fr") VALUES
 	('entitlement.none.name', 'No copyright', 'Sans droit d’auteur'),
 	('entitlement.kanninkan.name', 'Kanninkan', 'Kanninkan'),
 	('entitlement.kacem_zoughari.name', 'Kacem Zoughari', 'Kacem Zoughari'),
-	('entitlement.standard.name', 'Standard', 'Standard');
+	('entitlement.standard.name', 'Standard', 'Standard'),
+	('entitlement.download_none.name', 'Download: No copyright', 'Téléchargement : Sans droit d’auteur'),
+	('entitlement.download_kanninkan.name', 'Download: Kanninkan', 'Téléchargement : Kanninkan'),
+	('entitlement.download_kacem_zoughari.name', 'Download: Kacem Zoughari', 'Téléchargement : Kacem Zoughari'),
+	('entitlement.download_standard.name', 'Download: Standard', 'Téléchargement : Standard');
 
-INSERT INTO "entitlement" ("id", "name", "rule", "position") VALUES
-	('none', 'entitlement.none.name', '{"copyright":["none"]}', 1),
-	('kanninkan', 'entitlement.kanninkan.name', '{"copyright":["kanninkan"]}', 2),
-	('kacem_zoughari', 'entitlement.kacem_zoughari.name', '{"copyright":["kacem_zoughari"]}', 3),
-	('standard', 'entitlement.standard.name', '{"copyright":["standard"]}', 4);
+INSERT INTO "entitlement" ("id", "name", "rule", "action", "position") VALUES
+	('none', 'entitlement.none.name', '{"copyright":["none"]}', 'read', 1),
+	('kanninkan', 'entitlement.kanninkan.name', '{"copyright":["kanninkan"]}', 'read', 2),
+	('kacem_zoughari', 'entitlement.kacem_zoughari.name', '{"copyright":["kacem_zoughari"]}', 'read', 3),
+	('standard', 'entitlement.standard.name', '{"copyright":["standard"]}', 'read', 4),
+	('download_none', 'entitlement.download_none.name', '{"copyright":["none"]}', 'download', 5),
+	('download_kanninkan', 'entitlement.download_kanninkan.name', '{"copyright":["kanninkan"]}', 'download', 6),
+	('download_kacem_zoughari', 'entitlement.download_kacem_zoughari.name', '{"copyright":["kacem_zoughari"]}', 'download', 7),
+	('download_standard', 'entitlement.download_standard.name', '{"copyright":["standard"]}', 'download', 8);
 
 -- Groups, without members: an admin puts the users in them (Accesses page).
 -- User Management is now the Accesses page (users, groups, entitlements).
@@ -139,15 +151,16 @@ INSERT INTO "group" ("name") VALUES ('senpai'), ('kohai'), ('guest');
 INSERT INTO "group_has_entitlement" ("group", "entitlement")
 	SELECT g."id", e."id" FROM "group" g JOIN "entitlement" e
 	WHERE g."name" = 'senpai' OR (g."name" IN ('kohai', 'guest') AND e."id" IN ('none', 'kanninkan'));
+-- (senpai: every entitlement, the downloads included; kohai and guest: reading only.)
 
--- What each video and book needs: the entitlements whose rule matches it (the seeded rules
+-- What each video and book needs to be seen: the read entitlements whose rule matches it (the seeded rules
 -- test the copyright only; app/domain/entitlements.py computes the same afterwards).
 INSERT INTO "video_entitlement" ("video", "entitlement")
 	SELECT v."id", e."id" FROM "video" v JOIN "entitlement" e
-	WHERE v."copyright" IN (SELECT "value" FROM json_each(e."rule", '$.copyright'));
+	WHERE e."action" = 'read' AND v."copyright" IN (SELECT "value" FROM json_each(e."rule", '$.copyright'));
 INSERT INTO "book_entitlement" ("book", "entitlement")
 	SELECT b."id", e."id" FROM "book" b JOIN "entitlement" e
-	WHERE b."copyright" IN (SELECT "value" FROM json_each(e."rule", '$.copyright'));
+	WHERE e."action" = 'read' AND b."copyright" IN (SELECT "value" FROM json_each(e."rule", '$.copyright'));
 
 UPDATE "config" SET "value" = '7' WHERE "name" = 'db_version';
 

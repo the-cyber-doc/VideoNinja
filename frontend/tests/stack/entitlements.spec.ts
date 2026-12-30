@@ -151,6 +151,38 @@ for (const entitlement of COPYRIGHTS) {
 			expect((await user.request.get(`api/books/${b}/annotations`)).status(), `book ${b}`).toBe(ok);
 		}
 
+		// Reading only: the viewer gets the PDF, nothing is saved (the link, the browser opening it).
+		expect(books.length).toBeGreaterThan(0);
+		const navigate = { 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+		for (const b of books) {
+			expect((await json<Book & { downloadable: boolean }>(user, `api/books/${b}`)).downloadable).toBe(false);
+			const denied = await user.request.get(`media/book/${b}/download`);
+			expect([denied.status(), (await denied.json()).code]).toEqual([403, 'book.download_denied']);
+			expect((await user.request.get(`media/book/${b}`, { headers: navigate })).status()).toBe(403);
+		}
+		// The copyright's download entitlement too (the matrix saved whole; recomputed in the background).
+		const both = rows.map((row) =>
+			row.group === id ? { group: id, entitlements: [entitlement, `download_${entitlement}`] } : row
+		);
+		expect((await page.request.put('api/admin/group-entitlements', { data: both })).status()).toBe(204);
+		for (const b of books) {
+			await expect
+				.poll(async () => (await json<Book & { downloadable: boolean }>(user, `api/books/${b}`)).downloadable)
+				.toBe(true);
+			const saved = await user.request.get(`media/book/${b}/download`);
+			expect(saved.status()).toBe(200);
+			expect(saved.headers()['content-type']).toBe('application/pdf');
+			expect(saved.headers()['content-disposition']).toMatch(/^attachment/);
+			expect((await saved.body()).subarray(0, 5).toString()).toBe('%PDF-');
+			expect((await user.request.get(`media/book/${b}`, { headers: navigate })).status()).toBe(200);
+		}
+		// Another copyright's books: still unknown, the download included.
+		for (const b of Object.keys(bookCopyright)
+			.map(Number)
+			.filter((b) => !books.includes(b))) {
+			expect((await user.request.get(`media/book/${b}/download`)).status(), `book ${b}`).toBe(404);
+		}
+
 		await context.close();
 	});
 }

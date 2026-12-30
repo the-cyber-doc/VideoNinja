@@ -77,6 +77,7 @@ ERRORS: dict[str, tuple[int, str]] = {
     "video.not_deletable": (409, "Published or encoding videos cannot be deleted here"),
     # Books (app/api/books.py)
     "book.unknown": (404, "Unknown book"),
+    "book.download_denied": (403, "No download entitlement for this book"),
     "copyright.unknown": (422, "Unknown copyright: {copyright}"),
     "book.exists": (409, "This book already exists"),
     "book.not_deletable": (409, "Published books cannot be deleted here"),

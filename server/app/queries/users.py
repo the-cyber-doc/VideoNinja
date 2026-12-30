@@ -8,11 +8,17 @@ from .rows import inserted
 
 # What a user's role allows, as a JSON array (one query with the user: no other per request).
 ACCESS = '(SELECT json_group_array(a."access") FROM "role_has_access" a WHERE a."role" = u."role") AS "access"'
-# What the user may watch or read (computed from their groups: domain/entitlements.py), the same way.
+# What the user may watch or read, and download (computed from their groups:
+# domain/entitlements.py), the same way: the held entitlements of each action.
 ENTITLEMENTS = (
-    '(SELECT json_group_array(e."entitlement") FROM "user_has_entitlement" e WHERE e."user" = u."id") AS "entitlements"'
+    '(SELECT json_group_array(e."entitlement") FROM "user_has_entitlement" e JOIN "entitlement" d'
+    ' ON d."id" = e."entitlement" AND d."action" = \'read\' WHERE e."user" = u."id") AS "entitlements"'
 )
-USER_COLUMNS = f'u."id", u."username", u."name", u."role", u."time_zone", {ACCESS}, {ENTITLEMENTS}'
+DOWNLOADS = (
+    '(SELECT json_group_array(e."entitlement") FROM "user_has_entitlement" e JOIN "entitlement" d'
+    ' ON d."id" = e."entitlement" AND d."action" = \'download\' WHERE e."user" = u."id") AS "downloads"'
+)
+USER_COLUMNS = f'u."id", u."username", u."name", u."role", u."time_zone", {ACCESS}, {ENTITLEMENTS}, {DOWNLOADS}'
 # The generic "deleted user" (db_v3_init.sql): a deleted user's comments, segments, videos
 # and uploads are given to it. Never listed nor managed; its display name is None (the
 # frontend names it). Queries join it out: LEFT JOIN "user" u ON … AND u."id" <> DELETED_USER_ID.
@@ -30,6 +36,7 @@ class User:
     time_zone: str | None  # IANA name, from the browser (clock.py)
     access: frozenset[str]  # e.g. {"user_mgmt", "upload"}
     entitlements: frozenset[str] = frozenset()  # e.g. {"kanninkan", "none"}: what they may watch or read
+    downloads: frozenset[str] = frozenset()  # e.g. {"download_none"}: the books they may download
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> User:
@@ -42,6 +49,7 @@ class User:
             row["time_zone"],
             frozenset(json.loads(row["access"])),
             frozenset(json.loads(row["entitlements"])),
+            frozenset(json.loads(row["downloads"])),
         )
 
 

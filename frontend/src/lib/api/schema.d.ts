@@ -1304,8 +1304,34 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Book Pdf */
+        /**
+         * Book Pdf
+         * @description The PDF for the viewer (it reads the bytes to show the book): reading is enough. Opened
+         *     by the browser itself (a link, the address bar: a download), it needs the download
+         *     entitlements too, as /download does.
+         */
         get: operations["book_pdf_media_book__book_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/media/book/{book_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Book Download
+         * @description The PDF to save (the book page's "Download the PDF"): the book's download entitlements
+         *     needed, besides reading it.
+         */
+        get: operations["book_download_media_book__book_id__download_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1609,6 +1635,8 @@ export interface components {
         BookOut: {
             /** Copyright */
             copyright: string | null;
+            /** Downloadable */
+            downloadable: boolean;
             /** Error */
             error: string | null;
             /** Has Text */
@@ -5066,6 +5094,39 @@ export interface operations {
         };
     };
     book_pdf_media_book__book_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "time-zone"?: string | null;
+            };
+            path: {
+                book_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description An error (core/errors.py: ERRORS) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    book_download_media_book__book_id__download_get: {
         parameters: {
             query?: never;
             header?: {

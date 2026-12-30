@@ -490,7 +490,11 @@ def test_v7_brings_copyrights_and_urls(database, monkeypatch):
 
 
 GROUPS = [
-    ("senpai", "kacem_zoughari,kanninkan,none,standard"),
+    (
+        "senpai",  # every entitlement, the four downloads included
+        "download_kacem_zoughari,download_kanninkan,download_none,download_standard,"
+        "kacem_zoughari,kanninkan,none,standard",
+    ),
     ("kohai", "kanninkan,none"),
     ("guest", "kanninkan,none"),
 ]
@@ -500,7 +504,8 @@ ACCESS_NAME = "SELECT en, fr FROM translation WHERE id = 'access.user_mgmt.name'
 
 
 def test_v7_brings_entitlements_and_groups(database, monkeypatch):
-    """v6 → v7: one entitlement per copyright (translated, its rule naming it); the groups senpai,
+    """v6 → v7: two entitlements per copyright, to read and to download (translated, their rule
+    naming it); what is needed to see a video or a book counts the read ones only; the groups senpai,
     kohai and guest with theirs and no member; what each video and book needs computed. v7 → v6:
     tables and translations go, the users and the content stay; up again: the same."""
     build(database, 6)
@@ -519,13 +524,41 @@ def test_v7_brings_entitlements_and_groups(database, monkeypatch):
         db.migrate()
         assert sql(
             database,
-            "SELECT e.id, n.en, n.fr, e.rule FROM entitlement e"
+            "SELECT e.id, n.en, n.fr, e.rule, e.action FROM entitlement e"
             " JOIN translation n ON n.id = e.name ORDER BY e.position",
         ) == [
-            ("none", "No copyright", "Sans droit d\u2019auteur", '{"copyright":["none"]}'),
-            ("kanninkan", "Kanninkan", "Kanninkan", '{"copyright":["kanninkan"]}'),
-            ("kacem_zoughari", "Kacem Zoughari", "Kacem Zoughari", '{"copyright":["kacem_zoughari"]}'),
-            ("standard", "Standard", "Standard", '{"copyright":["standard"]}'),
+            ("none", "No copyright", "Sans droit d\u2019auteur", '{"copyright":["none"]}', "read"),
+            ("kanninkan", "Kanninkan", "Kanninkan", '{"copyright":["kanninkan"]}', "read"),
+            ("kacem_zoughari", "Kacem Zoughari", "Kacem Zoughari", '{"copyright":["kacem_zoughari"]}', "read"),
+            ("standard", "Standard", "Standard", '{"copyright":["standard"]}', "read"),
+            (
+                "download_none",
+                "Download: No copyright",
+                "T\u00e9l\u00e9chargement : Sans droit d\u2019auteur",
+                '{"copyright":["none"]}',
+                "download",
+            ),
+            (
+                "download_kanninkan",
+                "Download: Kanninkan",
+                "T\u00e9l\u00e9chargement : Kanninkan",
+                '{"copyright":["kanninkan"]}',
+                "download",
+            ),
+            (
+                "download_kacem_zoughari",
+                "Download: Kacem Zoughari",
+                "T\u00e9l\u00e9chargement : Kacem Zoughari",
+                '{"copyright":["kacem_zoughari"]}',
+                "download",
+            ),
+            (
+                "download_standard",
+                "Download: Standard",
+                "T\u00e9l\u00e9chargement : Standard",
+                '{"copyright":["standard"]}',
+                "download",
+            ),
         ]
         assert (
             sql(
@@ -557,5 +590,5 @@ def test_a_fresh_v7_has_the_groups(database):
     """A new database (setup): the same entitlements and groups, nobody in them."""
     build(database, 7)
     assert [name for name, _ in GROUPS] == [n for (n,) in sql(database, 'SELECT name FROM "group" ORDER BY id')]
-    assert sql(database, "SELECT count(*) FROM group_has_entitlement") == [(8,)]
+    assert sql(database, "SELECT count(*) FROM group_has_entitlement") == [(12,)]  # senpai's 8, 2 each for the others
     assert sql(database, "SELECT count(*) FROM user_has_group") == [(0,)]
