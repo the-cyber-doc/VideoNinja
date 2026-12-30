@@ -22,9 +22,9 @@ from .conftest import connect
 from .test_auth import login
 from .test_book_annotations import REGION, annotate
 from .test_books import finished, submit
+from .test_catalog import KOKU
 from .test_upload import submit as submit_video
 from .test_upload import uploaded
-from .test_catalog import KOKU
 from .test_users import USER_PASSWORD, create, register, user_login
 
 pytestmark = pytest.mark.ungrouped

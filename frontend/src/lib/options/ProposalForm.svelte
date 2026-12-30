@@ -140,15 +140,18 @@
 		<ErrorMessage error={actions.errors[draft.key]} />
 
 		<div class="actions">
-			<button type="submit" disabled={actions.busy || !dirty || issues.length > 0}>{t('options.proposals.save')}</button
-			>
+			<button type="submit" disabled={actions.busy || !dirty || issues.length > 0}>
+				{t('options.proposals.save')}
+			</button>
 			<button
 				type="button"
 				class="secondary"
 				disabled={actions.busy || dirty}
 				title={dirty ? t('options.proposals.validate_hint') : undefined}
-				onclick={() => actions.validate(draft)}>{t('options.proposals.validate')}</button
+				onclick={() => actions.validate(draft)}
 			>
+				{t('options.proposals.validate')}
+			</button>
 		</div>
 		<div class="actions">
 			<div class="field">
@@ -158,16 +161,18 @@
 					{#each targets as e (e.id)}<option value={e.id}>{e.romaji} ({e.id})</option>{/each}
 				</select>
 			</div>
-			<button type="button" class="secondary" disabled={actions.busy || !actions.into[draft.key]} onclick={merge}
-				>{t('options.proposals.merge')}</button
-			>
+			<button type="button" class="secondary" disabled={actions.busy || !actions.into[draft.key]} onclick={merge}>
+				{t('options.proposals.merge')}
+			</button>
 			<button
 				type="button"
 				class="secondary"
 				disabled={actions.busy || entry.used > 0 || entry.children > 0}
 				title={entry.used || entry.children ? t('options.proposals.delete_hint') : undefined}
-				onclick={remove}>{t('options.proposals.delete')}</button
+				onclick={remove}
 			>
+				{t('options.proposals.delete')}
+			</button>
 		</div>
 	</form>
 </details>

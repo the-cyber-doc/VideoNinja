@@ -435,15 +435,19 @@
 			type="button"
 			class="secondary"
 			aria-label={t('books.viewer.zoom_out')}
-			onclick={() => zoom.provides?.zoomOut()}>−</button
+			onclick={() => zoom.provides?.zoomOut()}
 		>
+			−
+		</button>
 		<span class="hint">{Math.round((zoom.state.currentZoomLevel ?? 1) * 100)} %</span>
 		<button
 			type="button"
 			class="secondary"
 			aria-label={t('books.viewer.zoom_in')}
-			onclick={() => zoom.provides?.zoomIn()}>+</button
+			onclick={() => zoom.provides?.zoomIn()}
 		>
+			+
+		</button>
 		<span class="hint" role="status">
 			{t('books.viewer.page', { n: scroll.state.currentPage, total: scroll.state.totalPages })}
 		</span>

@@ -104,9 +104,9 @@
 						aria-label={t('upload.segment.performer_name')}
 						maxlength="64"
 					/>
-					<button type="button" class="secondary" disabled={!newName.trim()} onclick={addPerformer}
-						>{t('upload.add')}</button
-					>
+					<button type="button" class="secondary" disabled={!newName.trim()} onclick={addPerformer}>
+						{t('upload.add')}
+					</button>
 					<button type="button" class="secondary" onclick={() => (adding = false)}>{t('common.cancel')}</button>
 				</span>
 			{:else}

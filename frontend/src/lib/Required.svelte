@@ -9,9 +9,9 @@
 	let { children }: { children: Snippet } = $props();
 </script>
 
-<span class="field-name"
-	>{@render children()}<abbr class="required" title={t('common.required')} aria-hidden="true"></abbr></span
->
+<span class="field-name">
+	{@render children()}<abbr class="required" title={t('common.required')} aria-hidden="true"></abbr>
+</span>
 
 <style>
 	.required {

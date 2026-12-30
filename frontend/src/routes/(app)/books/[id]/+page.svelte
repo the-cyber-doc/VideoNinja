@@ -97,11 +97,13 @@
 					<button
 						type="button"
 						disabled={page.saving || !page.copyright || Object.keys(page.problems).length > 0}
-						onclick={() => page.save()}>{t('books.edit.save')}</button
+						onclick={() => page.save()}
 					>
-					<button type="button" class="secondary" onclick={() => (page.editing = false)}
-						>{t('books.edit.cancel')}</button
-					>
+						{t('books.edit.save')}
+					</button>
+					<button type="button" class="secondary" onclick={() => (page.editing = false)}>
+						{t('books.edit.cancel')}
+					</button>
 				</div>
 			</section>
 		{/if}

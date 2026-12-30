@@ -46,8 +46,7 @@ export function compareVersions(a: string, b: string): number {
 	return x[3] < y[3] ? -1 : 1;
 }
 
-const validDate = (date: string) =>
-	DATE.test(date) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
+const validDate = (date: string) => DATE.test(date) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
 
 /** What is wrong with the file, one line each; [] when fine. */
 export function problems(releases: Release[], languages: readonly string[]): string[] {

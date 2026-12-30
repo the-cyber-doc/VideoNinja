@@ -89,9 +89,9 @@
 						<span class="status">{label(u)}</span>
 						{#if u.status === 'failed'}
 							<span class="actions">
-								<button type="button" class="secondary" onclick={() => act(() => retry(u.id))}
-									>{t('upload.retry')}</button
-								>
+								<button type="button" class="secondary" onclick={() => act(() => retry(u.id))}>
+									{t('upload.retry')}
+								</button>
 								<button
 									type="button"
 									class="secondary"

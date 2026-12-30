@@ -9,6 +9,6 @@
 	const runs = $derived(citation(reference, i18n.lang, t));
 </script>
 
-<span class="citation"
-	>{#each runs as run, i (i)}{#if run.italic}<i>{run.text}</i>{:else}{run.text}{/if}{/each}</span
->
+<span class="citation">
+	{#each runs as run, i (i)}{#if run.italic}<i>{run.text}</i>{:else}{run.text}{/if}{/each}
+</span>

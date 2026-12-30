@@ -7,9 +7,9 @@
 	const parts = $derived(snippetParts(text));
 </script>
 
-<span class="snippet"
-	>{#each parts as part, i (i)}{#if part.mark}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span
->
+<span class="snippet">
+	{#each parts as part, i (i)}{#if part.mark}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}
+</span>
 
 <style>
 	.snippet {

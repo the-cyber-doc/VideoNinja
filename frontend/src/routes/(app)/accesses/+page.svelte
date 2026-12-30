@@ -296,9 +296,9 @@
 				<button disabled={admin.busy || !admin.dirty} onclick={() => admin.save(data.groups)}>
 					{t('accesses.save')}
 				</button>
-				<button class="secondary" disabled={admin.busy || !admin.dirty} onclick={() => admin.cancel()}
-					>{t('common.cancel')}</button
-				>
+				<button class="secondary" disabled={admin.busy || !admin.dirty} onclick={() => admin.cancel()}>
+					{t('common.cancel')}
+				</button>
 			</div>
 			{#if admin.matrixSaved && !admin.dirty}
 				<p class="hint" role="status">{t('accesses.saved')}</p>

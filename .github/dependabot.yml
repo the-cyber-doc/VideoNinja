@@ -30,7 +30,15 @@ updates:
       # it does (npm ci refuses the install).
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # EmbedPDF's packages need each other at the very same version (exact peer
+      # dependencies), and only some of them have a 3.x (engines, pdfium and five plugins
+      # stop at 2.15.1): no major until every package we use has it, then by hand, together.
+      - dependency-name: "@embedpdf/*"
+        update-types: [version-update:semver-major]
     groups:
+      # Together in one pull request: one package alone breaks npm ci.
+      embedpdf:
+        patterns: ["@embedpdf/*"]
       npm-minor:
         update-types: [minor, patch]
 
