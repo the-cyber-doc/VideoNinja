@@ -742,20 +742,33 @@ for (const [device, use] of DEVICES) {
 	});
 }
 
-test('a copyright the uploader is not entitled to: allowed, with a warning', async ({ page }) => {
-	await setup(page);
-	await routeCopyrights(page, ['standard']); // the user's groups give no access to it
-	await openClip(page);
-	const select = copyrightSelect(details(page));
-	const warning = details(page).getByText(
-		"None of your groups gives access to this copyright: you won't see this content once it is saved."
-	);
-	await select.selectOption({ label: 'Standard' });
-	await expect(warning).toBeVisible();
-	await expect(warning).toHaveRole('status');
-	await select.selectOption({ label: 'Kanninkan' });
-	await expect(warning).toHaveCount(0);
-});
+for (const [device, use] of DEVICES) {
+	test.describe(`a copyright the uploader is not entitled to ${device}`, () => {
+		test.use(use);
+
+		test('allowed, with a warning: the video, the mass import; on the screen', async ({ page }) => {
+			await setup(page);
+			await routeCopyrights(page, ['standard']); // the user's groups give no access to it
+			await openClip(page);
+			const text = "None of your groups gives access to this copyright: you won't see this content once it is saved.";
+			for (const scope of [details(page), page.getByRole('region', { name: 'Import several videos' })]) {
+				const select = copyrightSelect(scope);
+				const warning = scope.getByText(text);
+				await select.selectOption({ label: 'Standard' });
+				await expect(warning).toBeVisible();
+				await expect(warning).toHaveRole('status');
+				const box = (await warning.boundingBox())!;
+				expect(box.x).toBeGreaterThanOrEqual(0);
+				expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+				await select.selectOption({ label: 'Kanninkan' });
+				await expect(warning).toHaveCount(0);
+			}
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+				page.viewportSize()!.width
+			);
+		});
+	});
+}
 
 test('the warning in French', async ({ page }) => {
 	await page.addInitScript(() => localStorage.setItem('lang', 'fr'));

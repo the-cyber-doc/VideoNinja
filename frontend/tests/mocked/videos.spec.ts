@@ -631,6 +631,38 @@ test('filter and sort: a pane with what the videos offer, applied in each sectio
 	await expect(toAnnotate.locator('.file')).toHaveText(['kata-4.mp4', 'kata-2.mp4', 'kata-3.mp4']);
 });
 
+test.describe('the filter pane on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+	test('inside the screen; copyrights tapped, applied; Done closes it', async ({ page }) => {
+		await setup(page);
+		await page.route('/api/videos', (r) => r.fulfill({ json: FILTERED }));
+		await page.route('/api/tags', (r) => r.fulfill({ json: FILTER_TAGS }));
+		await page.goto('/videos');
+		await page.getByRole('button', { name: 'Filter and sort' }).tap();
+		const pane = page.getByRole('dialog', { name: 'Filter and sort' });
+		await expect(pane).toBeVisible();
+		const box = (await pane.boundingBox())!;
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(390);
+		const copyrights = pane.getByRole('group', { name: 'Copyright' });
+		await copyrights.getByLabel('Standard').scrollIntoViewIfNeeded();
+		await copyrights.getByLabel('Standard').tap();
+		await expect(copyrights.getByLabel('Standard')).toBeChecked();
+		await expect(pane.getByRole('status')).toHaveText('1 of 5 video(s) shown');
+		await pane.getByRole('button', { name: 'Done' }).tap();
+		await expect(pane).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Filter and sort (1 active)' })).toBeVisible();
+		await expect(page.locator('details.section summary .count')).toHaveText([
+			'0 video(s)',
+			'0 video(s)',
+			'1 video(s)',
+			'0 video(s)'
+		]);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	});
+});
+
 test('filter: nothing matching says so', async ({ page }) => {
 	await page.addInitScript(() =>
 		localStorage.setItem('videos.filter', JSON.stringify({ uploadedBy: ['Hana'], duration: [0, 1] }))

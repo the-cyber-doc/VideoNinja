@@ -213,6 +213,29 @@ test('each segment shows its tags under its duration, sorted by name', async ({ 
 	await expect(tagChips(page, 7)).toContainText(['Location : Hombu Dojo']);
 });
 
+test.describe('segment tags on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+	test('every tag shown, inside its thumbnail; the page no wider than the screen', async ({ page }) => {
+		await loggedIn(page);
+		await page.route('/api/catalog', (r) => r.fulfill({ json: TAGGED }));
+		await page.goto(KOKU_PAGE);
+		const chips = tagChips(page, 7);
+		await expect(chips).toHaveText(['gone', 'Location: Hombu Dojo', 'Slow motion', 'Year: 2024']);
+		const card = (await page.locator('li[data-id="7"]').boundingBox())!;
+		for (const chip of await chips.all()) {
+			await expect(chip).toBeVisible();
+			const box = (await chip.boundingBox())!;
+			expect(box.x).toBeGreaterThanOrEqual(card.x - 1);
+			expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 1);
+		}
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+		// The play button still answers a tap.
+		await page.getByRole('button', { name: 'Play the segment (0:15)' }).first().tap();
+		await expect(page.getByRole('dialog')).toBeVisible();
+	});
+});
+
 test('without a service worker, nothing can be kept offline: no download buttons', async ({ page }) => {
 	await loggedIn(page);
 	await page.goto('/schools');

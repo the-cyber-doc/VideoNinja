@@ -380,6 +380,32 @@ test('filter and sort: a pane with what the books offer, applied at once, kept o
 	await expect.poll(() => order(page)).toEqual(['3', '2', '1']);
 });
 
+test.describe('the filter pane on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+	test('inside the screen; a copyright tapped, applied; Done closes it', async ({ page }) => {
+		const fake = await uploading(page);
+		fake.books = LIBRARY;
+		await page.goto('/books');
+		await expect(page.getByText('3 book(s)', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: 'Filter and sort' }).tap();
+		const pane = page.getByRole('dialog', { name: 'Filter and sort' });
+		await expect(pane).toBeVisible();
+		const box = (await pane.boundingBox())!;
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(390);
+		const kacem = pane.getByRole('group', { name: 'Copyright' }).getByLabel('Kacem Zoughari');
+		await kacem.scrollIntoViewIfNeeded();
+		await kacem.tap();
+		await expect(kacem).toBeChecked();
+		await expect(pane.getByRole('status')).toHaveText('1 of 3 book(s) shown');
+		await pane.getByRole('button', { name: 'Done' }).tap();
+		await expect(pane).toBeHidden();
+		await expect.poll(() => order(page)).toEqual(['2']);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	});
+});
+
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 /** Whether `a` comes before `b` in the page. */
 const precedes = async (a: Locator, b: Locator) =>
