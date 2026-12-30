@@ -58,6 +58,12 @@ jobs:
         SKIP: ruff-format,ruff-check,mypy,prettier,eslint
       run: pre-commit run --all-files --show-diff-on-failure
 
+    # A release tag needs its change log entry (frontend/src/lib/changelog.json: dated, nothing
+    # left under "unreleased"): checked first, before anything is built or published.
+    - name: Change log entry of the release
+      if: env.RELEASE == 'true'
+      run: python3 tools/changelog.py check "$GITHUB_REF_NAME"
+
     - name: Run tests
       working-directory: ./server
       # With coverage: below its floor (pyproject.toml) the step fails.
@@ -373,6 +379,10 @@ jobs:
         version="${TAG#v}"
         readme="https://github.com/$GH_REPO/blob/$TAG/README.md"
         {
+          # What changed, for every user: the app's own change log (in English), the same
+          # text as its "Change log" page.
+          python3 tools/changelog.py notes "$TAG" --repo "$GH_REPO"
+          echo
           echo "## Docker images"
           echo
           echo "Multi-arch (\`linux/amd64\`, \`linux/arm64\`), released together: run all four at the same version."
@@ -413,7 +423,8 @@ jobs:
         else
           prerelease=()
           [[ $version == *-* ]] && prerelease=(--prerelease)
-          # Our notes first, then GitHub's list of changes since the previous tag.
+          # The notes: the change log's entry, the images, the files (no generated list of
+          # pull requests: the change log says it for users, its comparison link for the rest).
           gh release create "$TAG" dist/* --verify-tag --title "Video Ninja $version" \
-            --notes-file notes.md --generate-notes "${prerelease[@]}"
+            --notes-file notes.md "${prerelease[@]}"
         fi

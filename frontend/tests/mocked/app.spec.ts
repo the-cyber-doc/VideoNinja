@@ -105,6 +105,70 @@ test('About offline: the database version is unknown, the rest is there', async 
 	await expect(page.getByRole('link', { name: 'Source code on GitHub' })).toBeVisible();
 });
 
+for (const [device, use] of [
+	['on a computer', { viewport: { width: 1280, height: 800 } }],
+	['on a phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]
+] as const) {
+	test.describe(`the change log ${device}`, () => {
+		test.use(use);
+
+		test('opened from About: every release, newest first, grouped by kind; this build marked', async ({ page }) => {
+			await loggedInAs(page, USER);
+			await page.route('/api/about', (r) => r.fulfill({ json: { db_version: 7, db_schema: 7 } }));
+			await page.goto('/about');
+			await page.getByRole('link', { name: "What's new: the change log" }).click();
+			await expect(page).toHaveURL('/about/changelog');
+			const main = page.getByRole('main');
+			await expect(main.getByRole('heading', { level: 1 })).toHaveText('Change log');
+			const versions = await main.getByRole('heading', { level: 2 }).allTextContents();
+			// A development build shows what is not released yet first; a release starts at its own version.
+			const released = versions.filter((v) => v !== 'Not released yet');
+			expect(released.at(-1)).toBe('Version 0.0.1');
+			expect(released).toContain('Version 0.0.14');
+			const numbers = released.map((v) => v.replace('Version ', '').split('.').map(Number));
+			for (let i = 1; i < numbers.length; i++) {
+				const [a, b] = [numbers[i - 1], numbers[i]];
+				expect(a[0] * 1e6 + a[1] * 1e3 + a[2]).toBeGreaterThan(b[0] * 1e6 + b[1] * 1e3 + b[2]);
+			}
+			await expect(main.getByText('This version')).toHaveCount(1);
+			const installed = main.getByRole('region').filter({ hasText: 'This version' });
+			await expect(installed.getByRole('heading', { level: 2 })).toHaveText(versions[0]);
+
+			const first = main.getByRole('region', { name: 'Version 0.0.1', exact: true });
+			await expect(first.locator('time')).toHaveAttribute('datetime', '2026-10-23');
+			await expect(first.locator('time')).toHaveText('October 23, 2026');
+			await expect(first.getByRole('heading', { level: 3 })).toHaveText(['Added']);
+			await expect(first.getByRole('listitem').first()).toContainText('First release');
+			const fourteen = main.getByRole('region', { name: 'Version 0.0.14', exact: true });
+			await expect(fourteen.getByRole('heading', { level: 3 })).toHaveText(['Added', 'Changed']);
+
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+				page.viewportSize()!.width
+			);
+			await main.getByRole('link', { name: 'About' }).click();
+			await expect(page).toHaveURL('/about');
+		});
+	});
+}
+
+test('the change log in French, also offline (built into the app)', async ({ page }) => {
+	await page.addInitScript(() => localStorage.setItem('lang', 'fr'));
+	await loggedInAs(page, USER);
+	let asked = false;
+	await page.route('**/changelog*.json', (r) => ((asked = true), r.abort()));
+	await page.goto('/about/changelog');
+	const main = page.getByRole('main');
+	await expect(main.getByRole('heading', { level: 1 })).toHaveText('Journal des modifications');
+	const first = main.getByRole('region', { name: 'Version 0.0.1', exact: true });
+	await expect(first.locator('time')).toHaveText('23 octobre 2026');
+	await expect(first.getByRole('heading', { level: 3 })).toHaveText(['Ajouts']);
+	await expect(first.getByRole('listitem').first()).toContainText('Première version');
+	await expect(
+		main.getByRole('region', { name: 'Version 0.0.7', exact: true }).getByRole('heading', { level: 3 })
+	).toHaveText(['Ajouts', 'Modifications', 'Sécurité']);
+	expect(asked).toBe(false); // no request: part of the page's code
+});
+
 test('the Accesses page is not reachable without access, not even for a moment', async ({ page }) => {
 	await loggedInAs(page, USER);
 	let listed = false; // the page's API calls: never made without the access

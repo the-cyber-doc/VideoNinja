@@ -1,0 +1,316 @@
+[
+	{
+		"version": "unreleased",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "Groups and entitlements: on the Accesses page (formerly User Management), administrators create groups, choose each user's groups and which copyrights each group gives access to.",
+				"fr": "Groupes et droits d’accès : sur la page Accès (anciennement Gestion des utilisateurs), les administrateurs créent des groupes, choisissent les groupes de chaque utilisateur et les droits d’auteur auxquels chaque groupe donne accès."
+			},
+			{
+				"kind": "added",
+				"en": "Every video and book has a copyright, and a video can have the address of its original source. The Videos and Books pages filter by copyright.",
+				"fr": "Chaque vidéo et chaque livre a un droit d’auteur, et une vidéo peut avoir l’adresse de sa source d’origine. Les pages Vidéos et Livres filtrent par droit d’auteur."
+			},
+			{
+				"kind": "added",
+				"en": "A segment's tags are shown under its thumbnail.",
+				"fr": "Les étiquettes d’un segment sont affichées sous sa miniature."
+			},
+			{
+				"kind": "added",
+				"en": "Mandatory fields are marked with a red asterisk.",
+				"fr": "Les champs obligatoires sont signalés par un astérisque rouge."
+			},
+			{
+				"kind": "security",
+				"en": "Videos, segments, books and their notes are shown only to users whose groups give access to their copyright. Schools and techniques stay visible to everybody.",
+				"fr": "Les vidéos, segments, livres et leurs notes ne sont montrés qu’aux utilisateurs dont les groupes donnent accès à leur droit d’auteur. Les écoles et les techniques restent visibles de tous."
+			},
+			{
+				"kind": "fixed",
+				"en": "Phones no longer capitalise or correct user names as they are typed.",
+				"fr": "Les téléphones ne mettent plus de majuscule ni ne corrigent les noms d’utilisateur pendant la saisie."
+			},
+			{
+				"kind": "fixed",
+				"en": "The “all segments done” box can be ticked the first time a video is annotated.",
+				"fr": "La case « tous les segments faits » peut être cochée dès la première annotation d’une vidéo."
+			}
+		]
+	},
+	{
+		"version": "0.0.14",
+		"date": "2026-11-16",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "Mass import: several videos uploaded at once, with the same copyright and tags; their segments can be marked later on the Videos page.",
+				"fr": "Import en masse : plusieurs vidéos envoyées d’un coup, avec le même droit d’auteur et les mêmes étiquettes ; leurs segments peuvent être marqués plus tard sur la page Vidéos."
+			},
+			{
+				"kind": "added",
+				"en": "A new segment starts with a copy of the video's tags.",
+				"fr": "Un nouveau segment reçoit une copie des étiquettes de la vidéo."
+			},
+			{
+				"kind": "changed",
+				"en": "Marking segments on a phone: a tap moves the playhead or selects a segment, a sideways swipe moves the playhead, an up or down swipe scrolls the page.",
+				"fr": "Marquage des segments sur téléphone : un toucher déplace la tête de lecture ou sélectionne un segment, un glissement de côté déplace la tête de lecture, un glissement vers le haut ou le bas fait défiler la page."
+			}
+		]
+	},
+	{
+		"version": "0.0.13",
+		"date": "2026-11-12",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "“Other…” when choosing a technique: propose a new school, category, weapon, section or technique; administrators review the proposals on the Options page.",
+				"fr": "« Autre… » au choix d’une technique : proposer une nouvelle école, catégorie, arme, section ou technique ; les administrateurs examinent les propositions sur la page Options."
+			},
+			{
+				"kind": "changed",
+				"en": "Every category and weapon can be chosen for any school.",
+				"fr": "Toutes les catégories et toutes les armes peuvent être choisies pour n’importe quelle école."
+			},
+			{
+				"kind": "changed",
+				"en": "Annotating a book: a toolbar to select text, draw a region, then annotate it.",
+				"fr": "Annotation d’un livre : une barre d’outils pour sélectionner du texte, tracer une zone, puis l’annoter."
+			},
+			{
+				"kind": "changed",
+				"en": "Comments on book notes are removed.",
+				"fr": "Les commentaires sur les notes de livres sont supprimés."
+			},
+			{
+				"kind": "fixed",
+				"en": "Scrolling a book on a phone, and showing a note's region in the book.",
+				"fr": "Le défilement d’un livre sur téléphone, et l’affichage de la zone d’une note dans le livre."
+			}
+		]
+	},
+	{
+		"version": "0.0.12",
+		"date": "2026-11-08",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "Text selected in a book can be copied (Ctrl+C, ⌘+C or a right click).",
+				"fr": "Le texte sélectionné dans un livre peut être copié (Ctrl+C, ⌘+C ou un clic droit)."
+			},
+			{
+				"kind": "changed",
+				"en": "A search result in a book opens the book at that page.",
+				"fr": "Un résultat de recherche dans un livre ouvre le livre à cette page."
+			}
+		]
+	},
+	{
+		"version": "0.0.11",
+		"date": "2026-11-05",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "Search: a search box on the school pages and on the Videos and Books pages, and a page of every result. It finds techniques, segments, videos and books in every language, and words in the books' pages, the notes and the comments.",
+				"fr": "Recherche : un champ de recherche sur les pages des écoles et sur les pages Vidéos et Livres, et une page de tous les résultats. Elle trouve techniques, segments, vidéos et livres dans toutes les langues, et les mots des pages des livres, des notes et des commentaires."
+			},
+			{
+				"kind": "added",
+				"en": "Links from a segment, a video or a book note to its technique's page.",
+				"fr": "Des liens d’un segment, d’une vidéo ou d’une note de livre vers la page de sa technique."
+			}
+		]
+	},
+	{
+		"version": "0.0.10",
+		"date": "2026-11-04",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "Administrators can change a user's role.",
+				"fr": "Les administrateurs peuvent changer le rôle d’un utilisateur."
+			}
+		]
+	},
+	{
+		"version": "0.0.9",
+		"date": "2026-11-04",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "Books: PDF upload with its reference, a Books page with filters and sorting, and a viewer to highlight text or mark regions and link them to techniques with a note.",
+				"fr": "Livres : envoi de PDF avec leur référence, une page Livres avec filtres et tri, et une visionneuse pour surligner du texte ou marquer des zones et les relier à des techniques avec une note."
+			},
+			{
+				"kind": "added",
+				"en": "A technique's page shows what the books say about it.",
+				"fr": "La page d’une technique montre ce qu’en disent les livres."
+			},
+			{
+				"kind": "added",
+				"en": "Download of a book with its annotations inside the PDF.",
+				"fr": "Téléchargement d’un livre avec ses annotations dans le PDF."
+			},
+			{
+				"kind": "added",
+				"en": "Books without their own fonts are shown with replacement fonts, and a warning appears when a quote's text is unreadable.",
+				"fr": "Les livres sans leurs propres polices sont affichés avec des polices de remplacement, et un avertissement apparaît quand le texte d’une citation est illisible."
+			},
+			{
+				"kind": "changed",
+				"en": "Codec test results in colour: green when supported, red when not.",
+				"fr": "Résultats du test des codecs en couleur : vert si pris en charge, rouge sinon."
+			}
+		]
+	},
+	{
+		"version": "0.0.8",
+		"date": "2026-11-03",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "A page to test which video formats this device can play and encode, linked from the upload page.",
+				"fr": "Une page pour tester les formats vidéo que cet appareil peut lire et encoder, accessible depuis la page d’envoi."
+			}
+		]
+	},
+	{
+		"version": "0.0.7",
+		"date": "2026-11-03",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "The Videos page sorts and filters the videos.",
+				"fr": "La page Vidéos trie et filtre les vidéos."
+			},
+			{
+				"kind": "added",
+				"en": "A link from a segment to its video on the Videos page.",
+				"fr": "Un lien d’un segment vers sa vidéo sur la page Vidéos."
+			},
+			{
+				"kind": "added",
+				"en": "Options page: administrators manage the tags and their values.",
+				"fr": "Page Options : les administrateurs gèrent les étiquettes et leurs valeurs."
+			},
+			{
+				"kind": "added",
+				"en": "Administrators can deactivate or delete a user, and edit or delete anyone's comments.",
+				"fr": "Les administrateurs peuvent désactiver ou supprimer un utilisateur, et modifier ou supprimer les commentaires de chacun."
+			},
+			{
+				"kind": "changed",
+				"en": "Error messages in your language; a server error shows a reference to give to the administrator.",
+				"fr": "Messages d’erreur dans votre langue ; une erreur du serveur affiche une référence à donner à l’administrateur."
+			},
+			{
+				"kind": "security",
+				"en": "Protection against too many requests and repeated login attempts; the server runs in four hardened containers, with limits on video size and processing time.",
+				"fr": "Protection contre les requêtes trop nombreuses et les tentatives de connexion répétées ; le serveur tourne dans quatre conteneurs renforcés, avec des limites de taille et de durée de traitement des vidéos."
+			}
+		]
+	},
+	{
+		"version": "0.0.6",
+		"date": "2026-10-25",
+		"changes": [
+			{
+				"kind": "changed",
+				"en": "Release process only: nothing changes in the application.",
+				"fr": "Processus de publication uniquement : rien ne change dans l’application."
+			}
+		]
+	},
+	{
+		"version": "0.0.5",
+		"date": "2026-10-25",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "Segments can be saved for offline use, and an icon shows what is saved.",
+				"fr": "Les segments peuvent être enregistrés pour une utilisation hors ligne, et une icône montre ce qui est enregistré."
+			},
+			{
+				"kind": "added",
+				"en": "More techniques in the catalogue.",
+				"fr": "Davantage de techniques dans le catalogue."
+			},
+			{
+				"kind": "changed",
+				"en": "The Videos page shows which sections are open or closed.",
+				"fr": "La page Vidéos indique quelles sections sont ouvertes ou fermées."
+			},
+			{
+				"kind": "security",
+				"en": "Uploaded videos lose their metadata, such as the place where they were filmed.",
+				"fr": "Les vidéos envoyées perdent leurs métadonnées, comme le lieu où elles ont été filmées."
+			}
+		]
+	},
+	{
+		"version": "0.0.4",
+		"date": "2026-10-24",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "Who uploaded each video is shown.",
+				"fr": "La personne qui a envoyé chaque vidéo est affichée."
+			},
+			{
+				"kind": "added",
+				"en": "A banner announces a new version of the application, with a button to reload.",
+				"fr": "Un bandeau annonce une nouvelle version de l’application, avec un bouton pour recharger."
+			}
+		]
+	},
+	{
+		"version": "0.0.3",
+		"date": "2026-10-24",
+		"changes": [
+			{
+				"kind": "fixed",
+				"en": "The upload page no longer asks the server for news while nothing is being uploaded.",
+				"fr": "La page d’envoi n’interroge plus le serveur quand rien n’est en cours d’envoi."
+			}
+		]
+	},
+	{
+		"version": "0.0.2",
+		"date": "2026-10-24",
+		"changes": [
+			{
+				"kind": "changed",
+				"en": "Release process only: nothing changes in the application.",
+				"fr": "Processus de publication uniquement : rien ne change dans l’application."
+			}
+		]
+	},
+	{
+		"version": "0.0.1",
+		"date": "2026-10-23",
+		"changes": [
+			{
+				"kind": "added",
+				"en": "First release: techniques organised by school, category, weapon and section, each with its video segments and comments.",
+				"fr": "Première version : les techniques classées par école, catégorie, arme et section, chacune avec ses segments vidéo et ses commentaires."
+			},
+			{
+				"kind": "added",
+				"en": "Video upload, with the segments of each technique marked on the video.",
+				"fr": "Envoi de vidéos, avec les segments de chaque technique marqués sur la vidéo."
+			},
+			{
+				"kind": "added",
+				"en": "An application to install on a phone or a computer, in English and French.",
+				"fr": "Une application à installer sur un téléphone ou un ordinateur, en anglais et en français."
+			},
+			{
+				"kind": "added",
+				"en": "Login with a password and an authenticator app; a profile page; users invited by an administrator.",
+				"fr": "Connexion avec un mot de passe et une application d’authentification ; une page de profil ; des utilisateurs invités par un administrateur."
+			}
+		]
+	}
+]

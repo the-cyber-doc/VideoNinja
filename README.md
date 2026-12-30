@@ -814,6 +814,19 @@ no API URL; a unit test (`lib/api/boundary.test.ts`) fails if one appears.
 
 ### Releasing
 
+Every change users notice adds its line, in every language, under `"unreleased"` in
+`frontend/src/lib/changelog.json` (the app's Change log page, and the release notes):
+
+```json
+{ "kind": "added", "en": "Mass import: several videos at once…", "fr": "Import en masse : plusieurs vidéos d’un coup…" }
+```
+
+`kind` is `added`, `changed`, `fixed` or `security`. Before tagging, rename that entry to the
+version and date it (`"version": "0.1.0", "date": "2027-01-15"`); a later change starts a new
+`"unreleased"` entry. A tag without its dated entry, or with changes left under
+`"unreleased"`, fails CI before anything is built (`tools/changelog.py check v0.1.0`).
+`changelog.test.ts` checks the whole file (every language, newest first, dates).
+
 ```bash
 git switch main && git pull
 git tag -a v0.1.0 -m "Video Ninja 0.1.0"
@@ -827,9 +840,9 @@ The tag runs the same CI, then publishes the multi-arch image to Docker Hub as
 
 Once the four images are published, the job `release` creates the GitHub
 release of the tag (`Video Ninja 0.1.0`; a pre-release for a tag like
-`v0.1.0-rc.1`). Its notes link each image on Docker Hub with its tags and
-digest, then list the changes since the previous tag (GitHub's generated
-notes). Its files:
+`v0.1.0-rc.1`). Its notes start with the change log's entry, in English
+(`tools/changelog.py notes v0.1.0`), and a link to every commit since the previous
+release; then they link each image on Docker Hub with its tags and digest. Its files:
 
 | File | Content |
 |---|---|
@@ -843,7 +856,9 @@ notes). Its files:
 otherwise). Running the job again replaces the files and keeps the notes.
 
 The About page (user menu) shows what runs:
-- **Version:** the tag without its "v" (`0.1.0`), or `dev` for any other build.
+- **Version:** the tag without its "v" (`0.1.0`), or `dev` for any other build, and a link to the
+  **Change log** (`/about/changelog`): every release, newest first, this one marked; a `dev` build
+  shows the changes not released yet first. Built into the app: also offline.
 - **Build:** the commit and the build date.
 - **Database version:** the running database's own version (`config.db_version`), from `GET /api/about`.
 

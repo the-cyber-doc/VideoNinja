@@ -20,7 +20,10 @@
 		<span>Video Ninja</span>
 	</p>
 	<ul>
-		<li>{t('about.version', { version })}</li>
+		<li>
+			<span>{t('about.version', { version })}</span> ·
+			<a href={url('/about/changelog')}>{t('about.changelog')}</a>
+		</li>
 		<li>{t('about.build', { build, date })}</li>
 		<li>
 			{t('about.db_version', { n: server?.db_version ?? '—' })}

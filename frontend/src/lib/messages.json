@@ -802,6 +802,15 @@
 	"about.source": { "en": "Source code on GitHub", "fr": "Code source sur GitHub" },
 	"about.image": { "en": "Docker images on Docker Hub", "fr": "Images Docker sur Docker Hub" },
 	"about.license": { "en": "Licensed under the GNU GPL v3", "fr": "Sous licence GNU GPL v3" },
+	"about.changelog": { "en": "What's new: the change log", "fr": "Nouveautés : le journal des modifications" },
+	"changelog.title": { "en": "Change log", "fr": "Journal des modifications" },
+	"changelog.version": { "en": "Version {version}", "fr": "Version {version}" },
+	"changelog.unreleased": { "en": "Not released yet", "fr": "Pas encore publié" },
+	"changelog.installed": { "en": "This version", "fr": "Cette version" },
+	"changelog.kind.added": { "en": "Added", "fr": "Ajouts" },
+	"changelog.kind.changed": { "en": "Changed", "fr": "Modifications" },
+	"changelog.kind.fixed": { "en": "Fixed", "fr": "Corrections" },
+	"changelog.kind.security": { "en": "Security", "fr": "Sécurité" },
 
 	"home.logged_in_as": { "en": "Logged in as", "fr": "Connecté en tant que" },
 
