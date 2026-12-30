@@ -69,14 +69,23 @@ export function apiHeaders(lang: Lang = i18n.lang): Record<string, string> {
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+/** The browser's fetch, or the one SvelteKit gives a load function (the pages' `+page.ts`
+ * pass theirs: SvelteKit tracks what a load reads, and warns about any other fetch). */
+export type Fetch = typeof fetch;
+export interface Options {
+	/** The answer's language when not the page's (the search reads every language's catalogue). */
+	lang?: Lang;
+	fetch?: Fetch;
+}
 
-async function request(path: string, body?: unknown, method?: Method, lang?: Lang): Promise<Response> {
+async function request(path: string, body?: unknown, method?: Method, options: Options = {}): Promise<Response> {
+	const send = options.fetch ?? fetch;
 	let res: Response;
 	try {
-		res = await fetch(url(path), {
+		res = await send(url(path), {
 			method: method ?? (body === undefined ? 'GET' : 'POST'),
 			headers: {
-				...apiHeaders(lang),
+				...apiHeaders(options.lang),
 				...(body === undefined ? {} : { 'Content-Type': 'application/json' })
 			},
 			body: body === undefined ? undefined : JSON.stringify(body),
@@ -91,11 +100,13 @@ async function request(path: string, body?: unknown, method?: Method, lang?: Lan
 
 /** GET when body is undefined, POST JSON otherwise; or the method given (PATCH, DELETE). */
 /** Use the typed functions of the modules beside this one (auth.ts, users.ts…): this is their transport. */
-/** `lang`: the answer's language when not the page's (the search reads every language's catalogue). */
-export async function api<T>(path: string, body?: unknown, method?: Method, lang?: Lang): Promise<T> {
-	const res = await request(path, body, method, lang);
+export async function api<T>(path: string, body?: unknown, method?: Method, options?: Options): Promise<T> {
+	const res = await request(path, body, method, options);
 	return res.status === 204 ? (undefined as T) : res.json();
 }
+
+/** GET, with the load function's `fetch` when a page's data is being loaded. */
+export const get = <T>(path: string, fetch?: Fetch) => api<T>(path, undefined, 'GET', { fetch });
 
 /** POST JSON and yield each line of an NDJSON (one JSON object per line) response. */
 export async function* ndjson<T>(path: string, body: unknown): AsyncGenerator<T> {

@@ -8,11 +8,15 @@ import { listTags } from '#lib/api/tags.js';
 import { url } from '#lib/base.js';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ parent, depends }) => {
+export const load: PageLoad = async ({ parent, depends, fetch }) => {
 	depends('app:books', 'app:lang'); // after a delete; tag and copyright names translated (the filter's)
 	const { user } = await parent();
 	if (!user?.access.includes('book_mgmt')) redirect(307, url('/'));
-	const [books, tags, copyrights] = await Promise.allSettled([listBooks(), listTags(), listCopyrights()]);
+	const [books, tags, copyrights] = await Promise.allSettled([
+		listBooks(fetch),
+		listTags(fetch),
+		listCopyrights(fetch)
+	]);
 	const failed = [books, tags, copyrights].find((r) => r.status === 'rejected');
 	return {
 		books: books.status === 'fulfilled' ? books.value : [],

@@ -54,10 +54,23 @@ const { load: optionsPage } = await import('./options/+page');
 const root = await import('../+layout');
 
 const user = (...access: string[]) => ({ id: 1, username: 'admin', access });
-/** What SvelteKit passes a page's load: the layout's data, and the dependencies it records. */
+/** SvelteKit's fetch, given to every load: each API call of a load must get it (SvelteKit
+ * tracks what a load reads; any other fetch is warned about in development). */
+const kitFetch = vi.fn() as unknown as typeof fetch;
+/** What SvelteKit passes a page's load: the layout's data, the dependencies it records, its fetch. */
 const event = (data: unknown) => {
 	const depends = vi.fn();
-	return { parent: async () => data, depends, event: { parent: async () => data, depends } as never };
+	return {
+		parent: async () => data,
+		depends,
+		event: { parent: async () => data, depends, fetch: kitFetch } as never
+	};
+};
+/** Every call of every API function called so far had SvelteKit's fetch as its last argument. */
+const expectKitFetch = () => {
+	const called = Object.entries(api).filter(([, f]) => f.mock.calls.length > 0);
+	expect(called.length).toBeGreaterThan(0);
+	for (const [name, f] of called) for (const args of f.mock.calls) expect(args.at(-1), name).toBe(kitFetch);
 };
 const redirectOf = async (promise: Promise<unknown>) => {
 	const e = await promise.catch((e) => e);
@@ -73,7 +86,8 @@ describe('(app) layout', () => {
 	it('the user, shared with the pages', async () => {
 		api.isInitialized.mockResolvedValue(true);
 		api.currentUser.mockResolvedValue(user());
-		expect(await layout({} as never)).toEqual({ user: user(), error: null });
+		expect(await layout({ fetch: kitFetch } as never)).toEqual({ user: user(), error: null });
+		expectKitFetch();
 		expect(session.user).toEqual(user());
 	});
 
@@ -108,6 +122,7 @@ describe('accesses', () => {
 			matrix: [{ group: 2, entitlements: ['none'] }],
 			error: null
 		});
+		expectKitFetch();
 		expect(depends).toHaveBeenCalledWith('app:lang', 'app:users');
 		expect(await redirectOf(usersPage(event({ user: user() }).event) as Promise<unknown>)).toBe('/');
 		expect(await redirectOf(usersPage(event({ user: null }).event) as Promise<unknown>)).toBe('/');
@@ -141,6 +156,7 @@ describe('options page', () => {
 			proposals: [{ id: 'kote' }],
 			error: null
 		});
+		expectKitFetch();
 		expect(await redirectOf(optionsPage(event({ user: user('user_mgmt') }).event) as Promise<unknown>)).toBe('/');
 		expect(await redirectOf(optionsPage(event({ user: null }).event) as Promise<unknown>)).toBe('/');
 	});
@@ -172,6 +188,7 @@ describe('upload page', () => {
 			available: false,
 			error: null
 		});
+		expectKitFetch();
 		expect(await redirectOf(uploadPage(event({ user: user() }).event) as Promise<unknown>)).toBe('/');
 	});
 
@@ -211,6 +228,7 @@ describe('books page', () => {
 			copyrights: [{ id: 'none' }],
 			error: null
 		});
+		expectKitFetch();
 		expect(depends).toHaveBeenCalledWith('app:books', 'app:lang');
 		const failure = new ApiError(500, 'internal');
 		api.listBooks.mockRejectedValue(failure);
@@ -247,7 +265,8 @@ describe('one book', () => {
 			error: null
 		});
 		expect(depends).toHaveBeenCalledWith('app:lang');
-		expect(api.listAnnotations).toHaveBeenCalledWith(7);
+		expect(api.listAnnotations).toHaveBeenCalledWith(7, kitFetch);
+		expectKitFetch();
 		expect(await redirectOf(load('7', user('video_mgmt')).promise)).toBe('/');
 	});
 

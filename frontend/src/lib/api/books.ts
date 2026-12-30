@@ -1,6 +1,6 @@
 // Books (the "book_mgmt" access). The PDF and its first page go to tusd
 // (../upload/upload.ts, kinds "book" and "image"); the app queues them.
-import { api } from './client';
+import { api, get, type Fetch } from './client';
 import type {
 	Answer,
 	BookAnnotation,
@@ -17,9 +17,9 @@ import type {
 export const bookExists = async (sha256: string) =>
 	(await api<Answer<'/api/books/exists', 'get'>>(`/api/books/exists?sha256=${sha256}`)).exists;
 export const submitBook = (body: BookIn) => api<Answer<'/api/books', 'post'>>('/api/books', body);
-export const listBooks = () => api<BookRow[]>('/api/books');
+export const listBooks = (fetch?: Fetch) => get<BookRow[]>('/api/books', fetch);
 export const deleteBook = (id: number) => api<void>(`/api/books/${id}`, undefined, 'DELETE');
-export const getBook = (id: number) => api<BookRow>(`/api/books/${id}`);
+export const getBook = (id: number, fetch?: Fetch) => get<BookRow>(`/api/books/${id}`, fetch);
 export const editBook = (id: number, body: BookEdit) => api<BookRow>(`/api/books/${id}`, body, 'PUT');
 /** A new first-page picture (a finished tus upload, kind "image"); the server publishes it. */
 export const putBookText = (id: number, body: BookText) => api<void>(`/api/books/${id}/text`, body, 'PUT');
@@ -31,7 +31,8 @@ export const techniqueNotes = (technique: string) =>
 	api<TechniqueNote[]>(`/api/techniques/${encodeURIComponent(technique)}/book-notes`);
 
 // Annotations (the viewer).
-export const listAnnotations = (bookId: number) => api<BookAnnotation[]>(`/api/books/${bookId}/annotations`);
+export const listAnnotations = (bookId: number, fetch?: Fetch) =>
+	get<BookAnnotation[]>(`/api/books/${bookId}/annotations`, fetch);
 export const createAnnotation = (bookId: number, body: BookAnnotationIn) =>
 	api<BookAnnotation>(`/api/books/${bookId}/annotations`, body);
 export const changeAnnotation = (id: number, body: BookAnnotationChange) =>

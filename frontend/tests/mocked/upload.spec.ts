@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { CATALOG as FULL, KOKU, STAFF } from '../catalog';
 import { expectMandatory, expectOptional } from '../required';
 import { checkTip, copyrightSelect, COPYRIGHTS, expectCopyrightChoices, routeCopyrights } from '../copyrights';
+import { expectLaidOut, expectPushedBelow } from '../layout';
 import { touchDrag } from '../viewer';
 import type { Tag } from '../../src/lib/api/types';
 
@@ -1176,3 +1177,54 @@ test.describe('mass import', () => {
 		expect(fake.tusRequests).toEqual([]);
 	});
 });
+
+for (const [device, use] of [
+	['on a computer', { viewport: { width: 1280, height: 900 } }],
+	['on a phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]
+] as const) {
+	test.describe(`a segment's new catalogue entries ${device}`, () => {
+		test.use(use);
+
+		test('"Other…": the new fields under their step, pushing the next ones; all usable, inside the form', async ({
+			page
+		}) => {
+			await setup(page);
+			await openClip(page);
+			await drag(page, 0.1, 0.4);
+			const segment = page.getByRole('article', { name: 'Segment 1' });
+			// A new school: its scroll and technique can only be new too.
+			await segment.getByLabel('School').selectOption({ label: 'Other…' });
+			await expect(segment.locator('[data-new]')).toHaveCount(3);
+			await expectPushedBelow(
+				segment.getByLabel('School'),
+				segment.locator('[data-new="school"]'),
+				segment.getByLabel('Category')
+			);
+			await expectPushedBelow(
+				segment.getByLabel('Scroll or form'),
+				segment.locator('[data-new="section"]'),
+				segment.getByRole('combobox', { name: 'Technique', exact: true })
+			);
+			await expectPushedBelow(
+				segment.getByRole('combobox', { name: 'Technique', exact: true }),
+				segment.locator('[data-new="technique"]'),
+				segment.getByLabel('Performer')
+			);
+			await expectLaidOut(segment);
+			await segment.getByLabel('Category').selectOption('taijutsu'); // shared by every school
+			for (const [step, name] of [
+				['school', 'Hontai'],
+				['section', 'Shoden'],
+				['technique', 'Ichimonji']
+			]) {
+				const fields = segment.locator(`[data-new="${step}"]`);
+				await fields.getByLabel('Romaji').fill(name);
+				await fields.getByLabel('Kanji (optional)').fill('一');
+			}
+			await expect(segment.getByRole('button', { name: 'Add to the catalogue' })).toBeEnabled();
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+				page.viewportSize()!.width
+			);
+		});
+	});
+}

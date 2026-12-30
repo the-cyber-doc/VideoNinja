@@ -4,6 +4,7 @@ import type { BookRow, Tag } from '../../src/lib/api/types';
 import { CATALOG, KOKU } from '../catalog';
 import { expectMandatory, expectOptional } from '../required';
 import { checkTip, copyrightSelect, COPYRIGHTS, expectCopyrightChoices, routeCopyrights } from '../copyrights';
+import { expectLaidOut, expectPushedBelow } from '../layout';
 import { pdfAnnotations } from '../pdf-annotations';
 import { bluish, drag, drawnColor, pageBox, touchDrag, yellowish } from '../viewer';
 
@@ -1175,3 +1176,52 @@ test('“Add to the catalogue” refused: the reason said, the names kept', asyn
 	);
 	await expect(item.locator('[data-new="technique"]').getByLabel('Romaji')).toHaveValue('Kote');
 });
+
+for (const [device, use] of [
+	['on a computer', { viewport: { width: 1280, height: 900 } }],
+	['on a phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]
+] as const) {
+	test.describe(`a book note's new catalogue entries ${device}`, () => {
+		test.use(use);
+
+		test('"Other…" in the side panel: the new fields under their step, all usable, inside the panel', async ({
+			page
+		}) => {
+			await viewing(page, [annotationRow(5, SAVED_ROW)]);
+			await page.route('/api/catalog', (r) => r.fulfill({ json: CATALOG }));
+			await page.goto('/books/7');
+			await pageBox(page);
+			const item = page.locator('section.annotations li[data-id="5"]');
+			await item.getByRole('button', { name: /Page 1/ }).click();
+			await item.getByLabel('School').selectOption({ label: 'Other…' });
+			await expect(item.locator('[data-new]')).toHaveCount(3);
+			await expectPushedBelow(
+				item.getByLabel('School'),
+				item.locator('[data-new="school"]'),
+				item.getByLabel('Category')
+			);
+			await expectPushedBelow(
+				item.getByRole('combobox', { name: 'Technique', exact: true }),
+				item.locator('[data-new="technique"]'),
+				item.getByRole('button', { name: 'Add to the catalogue' })
+			);
+			await expectLaidOut(item);
+			await item.getByLabel('Category').selectOption('taijutsu'); // shared by every school
+			// Inside the side panel too, not only the card.
+			const panel = (await page.locator('section.annotations').boundingBox())!;
+			const card = (await item.boundingBox())!;
+			expect(card.x).toBeGreaterThanOrEqual(panel.x - 1);
+			expect(card.x + card.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
+			for (const step of ['school', 'section', 'technique']) {
+				const fields = item.locator(`[data-new="${step}"]`);
+				await fields.getByLabel('Romaji').fill('Hontai');
+				await fields.getByLabel('Kanji (optional)').fill('一');
+				await expect(fields.getByLabel('Kanji (optional)')).toHaveValue('一');
+			}
+			await expect(item.getByRole('button', { name: 'Add to the catalogue' })).toBeEnabled();
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+				page.viewportSize()!.width
+			);
+		});
+	});
+}

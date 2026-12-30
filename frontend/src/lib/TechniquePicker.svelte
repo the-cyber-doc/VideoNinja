@@ -188,9 +188,17 @@
 	label.invalid select {
 		border-color: var(--error);
 	}
+	/* The new entry's fields and the Add block: a whole row of the form's grid (the segments'
+	   has several columns), so they push the next steps below them, never over them. Romaji
+	   and kanji side by side while they fit, one under the other in a narrow form (a phone,
+	   the book's side panel); never wider than the form. */
+	.new,
+	.add {
+		grid-column: 1 / -1;
+	}
 	.new {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 		gap: var(--space-2);
 		margin: 0;
 		padding: 0 0 0 var(--space-3);
@@ -206,6 +214,12 @@
 	.new label {
 		display: grid;
 		gap: var(--space-1);
+		min-width: 0;
+	}
+	.new input {
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
 	}
 	.add {
 		display: grid;

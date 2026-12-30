@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, apiHeaders, errorFromBody, errorText, ndjson } from './client';
+import { api, get, ApiError, apiHeaders, errorFromBody, errorText, ndjson } from './client';
 import { setLang } from '../i18n.svelte';
 
 afterEach(() => {
@@ -103,9 +103,25 @@ describe('transport', () => {
 		setLang('en');
 		const fetch = vi.fn(async () => Response.json({}));
 		vi.stubGlobal('fetch', fetch);
-		await api('/api/catalog', undefined, undefined, 'fr');
+		await api('/api/catalog', undefined, undefined, { lang: 'fr' });
 		const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
 		expect((init.headers as Record<string, string>)['Accept-Language']).toBe('fr');
+	});
+
+	it("a load function's fetch when given (SvelteKit's), the browser's otherwise", async () => {
+		const browser = vi.fn(async () => Response.json({ from: 'browser' }));
+		vi.stubGlobal('fetch', browser);
+		const kit = vi.fn(async () => Response.json({ from: 'kit' }));
+		expect(await get('/api/tags', kit)).toEqual({ from: 'kit' });
+		const [path, init] = kit.mock.calls[0] as unknown as [string, RequestInit];
+		expect([path, init.method, init.credentials]).toEqual(['/api/tags', 'GET', 'same-origin']);
+		expect((init.headers as Record<string, string>)['Accept-Language']).toBeTruthy();
+		expect(browser).not.toHaveBeenCalled();
+		expect(await get('/api/tags')).toEqual({ from: 'browser' });
+		const failing = vi.fn(async () => {
+			throw new TypeError('offline');
+		});
+		await expect(get('/api/tags', failing)).rejects.toMatchObject({ status: 0, code: 'network' });
 	});
 
 	it('NDJSON: lines split across chunks, blank lines skipped, the last one without its newline', async () => {

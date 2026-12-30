@@ -9,10 +9,10 @@ import { url } from '#lib/base.js';
 import { session } from '#lib/session.svelte.js';
 import type { LayoutLoad } from './$types';
 
-export const load: LayoutLoad = async () => {
+export const load: LayoutLoad = async ({ fetch }) => {
 	try {
-		if (!(await isInitialized())) redirect(307, url('/setup'));
-		const user = await auth.currentUser();
+		if (!(await isInitialized(fetch))) redirect(307, url('/setup'));
+		const user = await auth.currentUser(fetch);
 		if (!user) redirect(307, url('/login'));
 		session.user = user;
 		return { user, error: null as unknown };

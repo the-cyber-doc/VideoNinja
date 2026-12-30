@@ -9,16 +9,16 @@ import { uploadLimits, uploadsAvailable } from '#lib/api/uploads.js';
 import { url } from '#lib/base.js';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ parent, depends }) => {
+export const load: PageLoad = async ({ parent, depends, fetch }) => {
 	depends('app:lang', 'app:performers'); // tag and copyright names translated; a performer added
 	const { user } = await parent();
 	if (!user?.access.includes('upload')) redirect(307, url('/'));
 	const [performers, tags, copyrights, limits, available] = await Promise.allSettled([
-		listPerformers(),
-		listTags(),
-		listCopyrights(),
-		uploadLimits(),
-		uploadsAvailable()
+		listPerformers(fetch),
+		listTags(fetch),
+		listCopyrights(fetch),
+		uploadLimits(fetch),
+		uploadsAvailable(fetch)
 	]);
 	const value = <T>(r: PromiseSettledResult<T>, fallback: T) => (r.status === 'fulfilled' ? r.value : fallback);
 	const failed = [performers, tags, copyrights].find((r) => r.status === 'rejected');

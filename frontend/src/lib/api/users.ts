@@ -1,9 +1,9 @@
 // User management (the "user_mgmt" access; the server checks it on every call).
-import { api } from './client';
+import { api, get, type Fetch } from './client';
 import type { Invite, NewUser, Role, RoleChange, UserRow } from './types';
 
-export const listUsers = () => api<UserRow[]>('/api/admin/users');
-export const listRoles = () => api<Role[]>('/api/admin/roles');
+export const listUsers = (fetch?: Fetch) => get<UserRow[]>('/api/admin/users', fetch);
+export const listRoles = (fetch?: Fetch) => get<Role[]>('/api/admin/roles', fetch);
 /** A user without credentials, and their invitation. */
 export const createUser = (body: NewUser) => api<Invite>('/api/admin/users', body);
 /** The current invitation again (to copy its link). */

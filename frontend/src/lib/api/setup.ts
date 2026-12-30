@@ -1,9 +1,9 @@
 // The first start: the setup wizard (a one-time token from the server's logs).
-import { api, ndjson } from './client';
+import { api, ndjson, get, type Fetch } from './client';
 import type { Answer, SetupComplete } from './types';
 
-export const isInitialized = async () =>
-	(await api<Answer<'/api/setup/status', 'get'>>('/api/setup/status')).initialized;
+export const isInitialized = async (fetch?: Fetch) =>
+	(await get<Answer<'/api/setup/status', 'get'>>('/api/setup/status', fetch)).initialized;
 export const verifyToken = (token: string) => api<void>('/api/setup/verify', { token });
 export const newTotp = (token: string, username: string) =>
 	api<Answer<'/api/setup/totp', 'post'>>('/api/setup/totp', { token, username });

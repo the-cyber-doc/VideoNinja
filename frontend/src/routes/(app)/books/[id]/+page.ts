@@ -7,18 +7,18 @@ import { listTags } from '#lib/api/tags.js';
 import { url } from '#lib/base.js';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ parent, params, depends }) => {
+export const load: PageLoad = async ({ parent, params, depends, fetch }) => {
 	depends('app:lang');
 	const { user } = await parent();
 	if (!user?.access.includes('book_mgmt')) redirect(307, url('/'));
 	const id = Number(params.id);
 	if (!Number.isInteger(id) || id < 1) error(404);
 	try {
-		const book = await getBook(id);
+		const book = await getBook(id, fetch);
 		const [annotations, tags, copyrights] = await Promise.all([
-			book.status === 'published' ? listAnnotations(id) : Promise.resolve([]),
-			listTags(),
-			listCopyrights()
+			book.status === 'published' ? listAnnotations(id, fetch) : Promise.resolve([]),
+			listTags(fetch),
+			listCopyrights(fetch)
 		]);
 		return { book, annotations, tags, copyrights, error: null as unknown };
 	} catch (e) {
