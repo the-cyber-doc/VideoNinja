@@ -46,7 +46,7 @@ RUN wget -q -O tusd.tar.gz "https://github.com/tus/tusd/archive/refs/tags/v${TUS
     && mkdir -p /out/srv/uploads
 
 # The frontend, built for the base path (links, API and media URLs, service worker).
-FROM dhi.io/node:26.15.0-alpine3.24-dev AS frontend
+FROM dhi.io/node:26.15.1-alpine3.24-dev AS frontend
 USER root
 ARG BASE_PATH=/videoninja
 # Shown on the About page: the release ("0.0.5") and the commit (CI passes both).
@@ -65,7 +65,7 @@ RUN BASE_PATH="${BASE_PATH}" APP_VERSION="${APP_VERSION}" APP_COMMIT="${APP_COMM
 # The app's Python packages, in a virtual environment that the final images
 # copy as is (same base image: same interpreter path). pip itself is removed.
 # Compilers for the packages without a musl wheel for Python 3.15: here only.
-FROM python:3.15.2-alpine3.24 AS python-packages
+FROM python:3.15.3-alpine3.24 AS python-packages
 COPY server/requirements.txt /tmp/requirements.txt
 RUN apk add --no-cache build-base libffi-dev cargo \
     && python -m venv /opt/venv \
@@ -85,7 +85,7 @@ RUN apk add --no-cache build-base libffi-dev cargo \
 # reads from the program): musl's default 128 KiB is too small for ffmpeg 9's MPEG-TS
 # demuxer (pmt_cb keeps a whole struct Program, ~133 KB, on its thread's stack; glibc
 # gives 8 MiB). A new version: FFMPEG_VERSION + FFMPEG_SHA256.
-FROM python:3.15.2-alpine3.24 AS ffmpeg-build
+FROM python:3.15.3-alpine3.24 AS ffmpeg-build
 ARG FFMPEG_VERSION=9.1
 ARG FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 WORKDIR /tmp/build
@@ -145,7 +145,7 @@ COPY --from=brotli-module /out/ngx_http_brotli_static_module.so /usr/lib/nginx/m
 # it and passes SIGTERM on. setpriv: child processes die with the app
 # (app/procs.py). The base image's pip goes too: nothing is installed at run time.
 # zlib upgraded: the base image can lag behind Alpine's security fixes (the weekly scan).
-FROM python:3.15.2-alpine3.24 AS runtime-python
+FROM python:3.15.3-alpine3.24 AS runtime-python
 RUN apk upgrade --no-cache zlib \
     && apk add --no-cache tini setpriv \
     && python -m pip uninstall --yes pip \
